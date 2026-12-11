@@ -3,8 +3,6 @@ import { cleanPhone, todayLocal } from '@/lib/format';
 
 const KEY = 'udhar-setu-data-v1';
 const dataKey = (userId?: string | null) => userId ? `${KEY}:${userId}` : KEY;
-const SESSION_KEY = 'udhar-setu-session-v1';
-
 export const defaultData = (): AppData => ({
   version: 1,
   shopName: 'मेरी दुकान',
@@ -27,20 +25,6 @@ export function loadData(userId?: string | null): AppData {
 
 export function saveData(data: AppData, userId?: string | null): void {
   localStorage.setItem(dataKey(userId), JSON.stringify(data));
-}
-
-export function saveSession(session: { mode: 'google' | 'guest'; name?: string; email?: string } | null): void {
-  if (!session) localStorage.removeItem(SESSION_KEY);
-  else localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-export function loadSession(): { mode: 'google' | 'guest'; name?: string; email?: string } | null {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
 }
 
 export function uid(): string {
