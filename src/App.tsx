@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
 import { loadData, saveData, saveSession, loadSession, reopenEntry } from '@/lib/store';
+import { supabase } from '@/lib/supabase';
+import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
 import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
@@ -17,17 +19,77 @@ interface Toast {
 
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
+  const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [view, setView] = useState<View>('active');
   const [showSignIn, setShowSignIn] = useState(false);
   const [showPricing, setShowPricing] = useState(false);
-  const [session, setSession] = useState(() => loadSession());
+  const [session, setSession] = useState(() => {
+    const stored = loadSession();
+    return stored?.mode === 'guest' ? stored : null;
+  });
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
 
   useEffect(() => {
-    saveData(data);
-  }, [data]);
+    let active = true;
+    let hydratedUserId: string | null = null;
+
+    const hydrateUser = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> }) => {
+      if (hydratedUserId === user.id) return;
+      hydratedUserId = user.id;
+      setAuthReady(false);
+      setUserId(user.id);
+      setSession({
+        mode: 'google',
+        name: String(user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'दुकानदार'),
+        email: user.email,
+      });
+      try {
+        const cloudData = await loadCloudData(user.id);
+        if (active) setData(cloudData ?? loadData(user.id));
+      } catch {
+        if (active) setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। इंटरनेट कनेक्शन जांचें।' });
+      } finally {
+        if (active) setAuthReady(true);
+      }
+    };
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
+      if (authSession?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
+        void hydrateUser(authSession.user);
+      } else if (event === 'SIGNED_OUT') {
+        hydratedUserId = null;
+        setUserId(null);
+        setSession(null);
+        saveSession(null);
+        setData(loadData());
+        setAuthReady(true);
+      } else if (event === 'INITIAL_SESSION' && !authSession) {
+        setAuthReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    saveData(data, userId);
+    if (!userId) return;
+
+    const timer = window.setTimeout(() => {
+      void saveCloudData(userId, data).catch(() => {
+        setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
+      });
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [data, userId, authReady]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
@@ -148,7 +210,7 @@ export default function App() {
           />
         )}
         {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
-        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { saveSession(null); setSession(null); showToast('साइन आउट हो गया'); }} />}
+        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
@@ -187,8 +249,8 @@ export default function App() {
         open={showSignIn}
         guestMode={session?.mode === 'guest'}
         onClose={() => setShowSignIn(false)}
-        onGoogle={() => { const s = { mode: 'google' as const, name: 'डेमो दुकानदार', email: 'demo@udharsetu.app' }; setSession(s); saveSession(s); setShowSignIn(false); showToast('Google साइन-इन हो गया (डेमो)'); }}
-        onSkip={() => { const s = { mode: 'guest' as const, name: 'Testing Mode' }; setSession(s); saveSession(s); setShowSignIn(false); setView('active'); showToast('Testing mode में आपका स्वागत है!'); }}
+        onGoogle={async () => { const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`); else setShowSignIn(false); }}
+        onSkip={() => { const s = { mode: 'guest' as const, name: 'Testing Mode' }; setUserId(null); setAuthReady(true); setSession(s); saveSession(s); setData(loadData()); setShowSignIn(false); setView('active'); showToast('Testing mode में आपका स्वागत है!'); }}
       />
 
       <PricingModal open={showPricing} onClose={() => setShowPricing(false)} data={data} onStart={() => { setShowPricing(false); setView('active'); }} />
