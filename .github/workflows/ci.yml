@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -22,15 +22,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - run: npm ci
-      - name: Apply compatible dependency fixes
-        run: npm audit fix || true
       - run: npm run typecheck
-      - name: Report dependency audit summary
-        run: |
-          npm audit --json > /tmp/npm-audit.json || true
-          node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + ', fix=' + JSON.stringify(v.fixAvailable))"
-          npm audit --omit=dev --json > /tmp/npm-prod-audit.json || true
-          node -e "const a=require('/tmp/npm-prod-audit.json'); console.log('Production dependency advisories:', a.metadata?.vulnerabilities?.total ?? 'unknown'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log('PROD ' + name + ': ' + v.severity + ', fix=' + JSON.stringify(v.fixAvailable))"
       - run: npm run lint
-      - run: npm run build\n
+      - run: npm run build
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check --no-lock supabase/functions/cashfree-create-order/index.ts
+          deno check --no-lock supabase/functions/cashfree-webhook/index.ts
+          deno check --no-lock supabase/functions/cashfree-verify-order/index.ts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
