@@ -136,7 +136,7 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
     note: entry.note,
     takenDate: entry.date,
     settledDate: new Date().toISOString(),
-    settledAmount: 0,
+    settledAmount: entry.amount,
     daysTaken: days,
     kind: 'settled',
   };
@@ -267,51 +267,3 @@ export function customerActiveSummary(data: AppData, customerId: string): { coun
   return { count: rel.length, total: rel.reduce((s, e) => s + e.amount, 0) };
 }
 
-export function sampleData(): AppData {
-  const data = defaultData();
-  const now = new Date().toISOString();
-  const dayStr = (offset: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() - offset);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const mk = (name: string, phone: string, amount: number, days: number, note = '') => {
-    const cid = uid();
-    data.customers.push({ id: cid, name, phone, history: [], createdAt: now });
-    data.entries.push({
-      id: uid(),
-      customerId: cid,
-      customerName: name,
-      phone,
-      amount,
-      note,
-      date: dayStr(days),
-      createdAt: now,
-      reminderSentOn: null,
-    });
-  };
-  mk('राजेश कुमार', '9876543210', 1200, 2, 'किराना सामान');
-  mk('राजेश शर्मा', '9123456780', 500, 6, 'चाय बिस्कुट');
-  mk('अमित वर्मा', '9988776655', 2400, 8, 'तेल आटा');
-  mk('अमित सेठी', '9812345671', 800, 1);
-  mk('सुनीता देवी', '9765432109', 350, 0, 'सब्ज़ी');
-  mk('मोहन लाल', '', 600, 3, 'नंबर नहीं दिया');
-  mk('प्रिया सिंह', '9700112233', 1500, 5, 'दूध पौध');
-  mk('रमेश गुप्ता', '9355544332', 900, 4, 'मिठाई');
-  // A settled history record
-  const hist: HistoryEntry = {
-    id: uid(),
-    entryId: uid(),
-    amount: 700,
-    note: 'पुराना हिसाब',
-    takenDate: dayStr(20),
-    settledDate: now,
-    settledAmount: 700,
-    daysTaken: 6,
-    kind: 'settled',
-  };
-  const oldCust: Customer = { id: uid(), name: 'सुरेश यादव', phone: '9811122233', history: [hist], createdAt: now };
-  data.customers.push(oldCust);
-  data.history.unshift(hist);
-  return data;
-}
