@@ -246,15 +246,15 @@ export default function App() {
       )}
 
       <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
-        {userId && access.kind === 'checking' ? (
-          <div className="rounded-2xl bg-white p-6 text-center text-sm text-slate-600">आपका प्लान जाँचा जा रहा है…</div>
-        ) : userId && access.kind === 'expired' ? (
+        {userId && (access.kind === 'checking' || access.kind === 'expired') ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-            <h2 className="text-lg font-extrabold text-slate-900">आपका Free Trial समाप्त हो गया</h2>
-            <p className="mt-2 text-sm text-slate-600">Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।</p>
-            <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>
+            <h2 className="text-lg font-extrabold text-slate-900">{access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : 'आपका Free Trial समाप्त हो गया'}</h2>
+            <p className="mt-2 text-sm text-slate-600">{access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
+            {access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
           </div>
-        ) : view === 'active' && (
+        ) : (
+          <>
+        {view === 'active' && (
           <>
             <QuickEntry data={data} onCommit={commit} />
             <div className="mt-5">
@@ -280,6 +280,8 @@ export default function App() {
         )}
         {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
         {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
+          </>
+        )}
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
