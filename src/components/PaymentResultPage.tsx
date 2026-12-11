@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, XCircle, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -22,7 +22,7 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onSubs
   const [result, setResult] = useState<Result>('checking');
   const [message, setMessage] = useState('Cashfree से भुगतान की पुष्टि की जा रही है…');
 
-  const verify = async () => {
+  const verify = useCallback(async () => {
     if (!userId) {
       setResult('error');
       setMessage('भुगतान की पुष्टि देखने के लिए उसी Google अकाउंट से साइन इन करें।');
@@ -52,9 +52,9 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onSubs
       setResult('pending');
       setMessage('भुगतान की पुष्टि अभी लंबित है। भुगतान दोबारा न करें; कुछ देर बाद स्टेटस जाँचें।');
     }
-  };
+  }, [orderId, userId, onSubscriptionChange]);
 
-  useEffect(() => { void verify(); }, [orderId, userId]);
+  useEffect(() => { void verify(); }, [verify]);
 
   const Icon = result === 'paid' ? CheckCircle2 : result === 'failed' ? XCircle : result === 'checking' || result === 'pending' ? Clock3 : RefreshCw;
   const tone = result === 'paid' ? 'text-green-700 bg-green-50 border-green-200' : result === 'failed' ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-800 bg-amber-50 border-amber-200';
