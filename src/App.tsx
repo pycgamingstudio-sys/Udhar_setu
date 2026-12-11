@@ -20,6 +20,7 @@ interface Toast {
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [userId, setUserId] = useState<string | null>(null);
+  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
@@ -43,6 +44,7 @@ export default function App() {
       setAuthReady(false);
       setCloudReady(false);
       setUserId(user.id);
+      setAccess({ kind: 'checking' });
       setSession({
         mode: 'google',
         name: String(user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'दुकानदार'),
@@ -53,6 +55,20 @@ export default function App() {
         if (active) {
           setData(cloudData ?? loadData(user.id));
           setCloudReady(true);
+        }
+        const [{ data: trial, error: trialError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+          supabase.from('user_trials').select('started_at,ends_at').eq('user_id', user.id).maybeSingle(),
+          supabase.from('user_subscriptions').select('plan,status,current_period_start,current_period_end').eq('user_id', user.id).maybeSingle(),
+        ]);
+        if (trialError || subscriptionError) throw new Error('प्लान की स्थिति लोड नहीं हो सकी।');
+        const now = Date.now();
+        if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now) {
+          setAccess({ kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan });
+        } else if (trial && new Date(trial.ends_at).getTime() > now) {
+          setAccess({ kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at });
+        } else {
+          setAccess({ kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at });
+          setShowPricing(true);
         }
       } catch {
         if (active) {
@@ -71,6 +87,7 @@ export default function App() {
       } else if (event === 'SIGNED_OUT') {
         hydratedUserId = null;
         setUserId(null);
+        setAccess({ kind: 'checking' });
         setCloudReady(false);
         setSession(null);
         saveSession(null);
@@ -216,8 +233,28 @@ export default function App() {
         )}
       </header>
 
+      {userId && access.kind !== 'checking' && (
+        <div className="max-w-lg mx-auto px-4 pt-2">
+          <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
+            <div className="min-w-0">
+              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free Trial' : 'Expired'}</p>
+              <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
+            </div>
+            <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
+          </div>
+        </div>
+      )}
+
       <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
-        {view === 'active' && (
+        {userId && access.kind === 'checking' ? (
+          <div className="rounded-2xl bg-white p-6 text-center text-sm text-slate-600">आपका प्लान जाँचा जा रहा है…</div>
+        ) : userId && access.kind === 'expired' ? (
+          <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
+            <h2 className="text-lg font-extrabold text-slate-900">आपका Free Trial समाप्त हो गया</h2>
+            <p className="mt-2 text-sm text-slate-600">Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।</p>
+            <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>
+          </div>
+        ) : view === 'active' && (
           <>
             <QuickEntry data={data} onCommit={commit} />
             <div className="mt-5">
@@ -294,6 +331,7 @@ export default function App() {
           const enterGuest = () => {
             const s = { mode: 'guest' as const, name: 'Testing Mode' };
             setUserId(null);
+            setAccess({ kind: 'expired' });
             setCloudReady(false);
             setAuthReady(true);
             setSession(s);
@@ -317,12 +355,12 @@ export default function App() {
       />
 
       <PricingModal
-        open={showPricing}
-        onClose={() => setShowPricing(false)}
+        open={showPricing || Boolean(userId && access.kind === 'expired')}
+        onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
         data={data}
         userId={userId}
         onRequireSignIn={() => setShowSignIn(true)}
-        onStart={() => { setShowPricing(false); setView('active'); }}
+        onStart={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') { setShowPricing(false); setView('active'); } }}
       />
 
       {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
