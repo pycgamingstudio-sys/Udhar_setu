@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
     const adminKey = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!secret || !clientId || !supabaseUrl || !adminKey) {
+    if (!secret || !clientId || !supabaseUrl || !adminKey || !["sandbox", "production"].includes(environment)) {
       return json({ error: "Webhook is not configured." }, 503);
     }
 
