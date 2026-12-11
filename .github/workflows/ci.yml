@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -23,6 +23,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Apply compatible dependency fixes
+        run: npm audit fix || true
       - run: npm run typecheck
       - name: Report dependency audit summary
         run: |
@@ -32,3 +34,13 @@ jobs:
           node -e "const a=require('/tmp/npm-prod-audit.json'); console.log('Production dependency advisories:', a.metadata?.vulnerabilities?.total ?? 'unknown'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log('PROD ' + name + ': ' + v.severity + ', fix=' + JSON.stringify(v.fixAvailable))"
       - run: npm run lint
       - run: npm run build
+      - name: Commit verified lockfile fixes
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add package-lock.json
+            git commit -m 'fix: update vulnerable npm transitive dependencies'
+            git push
+          fi
