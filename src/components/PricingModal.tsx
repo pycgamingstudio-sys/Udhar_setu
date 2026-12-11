@@ -97,7 +97,12 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
         body: { plan: yearly ? 'yearly' : 'monthly' },
       });
       if (error || !order?.payment_session_id) {
-        throw new Error(order?.error || error?.message || 'Payment session नहीं बन पाया।');
+        let detail = order?.error;
+        if (!detail && error?.context instanceof Response) {
+          const payload = await error.context.clone().json().catch(() => null);
+          detail = payload?.error;
+        }
+        throw new Error(detail || error?.message || 'Payment session नहीं बन पाया।');
       }
       await loadCashfreeSdk();
       const cashfree = window.Cashfree?.({ mode: order.environment });
@@ -123,8 +128,8 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl my-0 sm:my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true">
+      <div className="bg-white w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 sm:p-6 shadow-2xl my-2">
         <div className="flex items-start justify-between mb-1">
           <h2 className="text-xl font-bold text-slate-900">प्राइसिंग</h2>
           <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label="बंद करें">

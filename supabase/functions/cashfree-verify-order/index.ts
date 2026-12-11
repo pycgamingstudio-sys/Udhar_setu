@@ -22,8 +22,10 @@ Deno.serve(async (req: Request) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const legacyServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
-    const adminKey = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    // Prefer the legacy service-role JWT because it bypasses RLS for trusted server-side order operations.
+    const adminKey = legacyServiceKey || (secretKeys ? JSON.parse(secretKeys).default : undefined);
     const clientId = Deno.env.get("CASHFREE_CLIENT_ID");
     const clientSecret = Deno.env.get("CASHFREE_CLIENT_SECRET");
     const environment = Deno.env.get("CASHFREE_ENV") ?? "sandbox";
