@@ -27,7 +27,8 @@ Deno.serve(async (req: Request) => {
     const clientId = Deno.env.get("CASHFREE_CLIENT_ID");
     const clientSecret = Deno.env.get("CASHFREE_CLIENT_SECRET");
     const environment = Deno.env.get("CASHFREE_ENV") ?? "sandbox";
-    if (!supabaseUrl || !adminKey || !clientId || !clientSecret) {
+    const appBaseUrl = Deno.env.get("APP_BASE_URL");
+    if (!supabaseUrl || !adminKey || !clientId || !clientSecret || !appBaseUrl) {
       return json({ error: "Payment is not configured yet." }, 503, origin);
     }
 
