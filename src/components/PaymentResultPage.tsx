@@ -38,12 +38,17 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
       return;
     }
     if (data?.status === 'paid') {
-      const { data: subscription } = await supabase
+      const { data: subscription, error: subscriptionError } = await supabase
         .from('user_subscriptions')
         .select('plan,status,current_period_start,current_period_end')
         .eq('user_id', userId)
         .maybeSingle();
-      onSubscriptionChange(subscription as Subscription | null);
+      if (subscriptionError || !subscription || subscription.status !== 'active' || new Date(subscription.current_period_end).getTime() <= Date.now()) {
+        setResult('error');
+        setMessage('Cashfree ने भुगतान सफल बताया है, लेकिन प्लान स्टेटस अभी sync नहीं हुआ। दोबारा जाँचें; भुगतान फिर से न करें।');
+        return;
+      }
+      onSubscriptionChange(subscription as Subscription);
       setResult('paid');
       setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
     } else if (data?.status === 'failed') {
