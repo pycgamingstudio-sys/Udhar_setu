@@ -56,6 +56,15 @@ export default function App() {
           setData(cloudData ?? loadData(user.id));
           setCloudReady(true);
         }
+      } catch {
+        if (active) {
+          setData(loadData(user.id));
+          setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
+          window.setTimeout(() => setToast(null), 4000);
+        }
+      }
+
+      try {
         const [{ data: trial, error: trialError }, { data: subscription, error: subscriptionError }] = await Promise.all([
           supabase.from('user_trials').select('started_at,ends_at').eq('user_id', user.id).maybeSingle(),
           supabase.from('user_subscriptions').select('plan,status,current_period_start,current_period_end').eq('user_id', user.id).maybeSingle(),
@@ -71,11 +80,11 @@ export default function App() {
           setShowPricing(true);
         }
       } catch {
-        if (active) {
-          setData(loadData(user.id));
-          setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
-          window.setTimeout(() => setToast(null), 4000);
-        }
+        setAccess({ kind: 'expired' });
+        setShowPricing(true);
+        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
+        window.setTimeout(() => setToast(null), 4000);
+      }
       } finally {
         if (active) setAuthReady(true);
       }
