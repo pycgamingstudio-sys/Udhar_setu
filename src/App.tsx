@@ -21,6 +21,7 @@ export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [userId, setUserId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
   const [showSignIn, setShowSignIn] = useState(false);
   const [showPricing, setShowPricing] = useState(false);
@@ -40,6 +41,7 @@ export default function App() {
       if (hydratedUserId === user.id) return;
       hydratedUserId = user.id;
       setAuthReady(false);
+      setCloudReady(false);
       setUserId(user.id);
       setSession({
         mode: 'google',
@@ -48,9 +50,15 @@ export default function App() {
       });
       try {
         const cloudData = await loadCloudData(user.id);
-        if (active) setData(cloudData ?? loadData(user.id));
+        if (active) {
+          setData(cloudData ?? loadData(user.id));
+          setCloudReady(true);
+        }
       } catch {
-        if (active) setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। इंटरनेट कनेक्शन जांचें।' });
+        if (active) {
+          setData(loadData(user.id));
+          setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
+        }
       } finally {
         if (active) setAuthReady(true);
       }
@@ -62,6 +70,7 @@ export default function App() {
       } else if (event === 'SIGNED_OUT') {
         hydratedUserId = null;
         setUserId(null);
+        setCloudReady(false);
         setSession(null);
         saveSession(null);
         setData(loadData());
@@ -80,7 +89,7 @@ export default function App() {
   useEffect(() => {
     if (!authReady) return;
     saveData(data, userId);
-    if (!userId) return;
+    if (!userId || !cloudReady) return;
 
     const timer = window.setTimeout(() => {
       void saveCloudData(userId, data).catch(() => {
@@ -89,7 +98,28 @@ export default function App() {
     }, 450);
 
     return () => window.clearTimeout(timer);
-  }, [data, userId, authReady]);
+  }, [data, userId, authReady, cloudReady]);
+
+
+  useEffect(() => {
+    if (!userId || !cloudReady) return;
+
+    const channel = supabase
+      .channel(`udhar-setu-data-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_app_data', filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const remote = (payload.new as { data?: AppData }).data;
+          if (remote) {
+            setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, cloudReady]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
