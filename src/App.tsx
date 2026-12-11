@@ -85,9 +85,7 @@ export default function App() {
         setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
         window.setTimeout(() => setToast(null), 4000);
       }
-      } finally {
-        if (active) setAuthReady(true);
-      }
+      if (active) setAuthReady(true);
     };
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
