@@ -29,6 +29,7 @@ export default function App() {
   const [showSignIn, setShowSignIn] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
   const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
+  const [pricingPlan, setPricingPlan] = useState<'monthly' | 'yearly'>('monthly');
   const [session, setSession] = useState<{ mode: 'google'; name?: string; email?: string } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
@@ -50,7 +51,7 @@ export default function App() {
       setAccess({ kind: 'checking' });
       setSession({
         mode: 'google',
-        name: String(user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'दुकानदार'),
+        name: String(user.user_metadata?.full_name || user.user_metadata?.name || 'Google उपयोगकर्ता'),
         email: user.email,
       });
       try {
@@ -329,7 +330,7 @@ export default function App() {
             onShopName={(name) => setData({ ...data, shopName: name })}
           />
         )}
-        {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
+        {view === 'pricing' && <PricingInline onStart={(plan) => { setPricingPlan(plan); setShowPricing(true); }} />}
         {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
           </>
         )}
@@ -396,6 +397,7 @@ export default function App() {
 
       <PricingModal
         open={!paymentOrderId && (showPricing || Boolean(userId && access.kind === 'expired'))}
+        initialPlan={pricingPlan}
         onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
         data={data}
         userId={userId}
@@ -411,17 +413,27 @@ export default function App() {
   );
 }
 
-function PricingInline({ onStart }: { onStart: () => void }) {
+function PricingInline({ onStart }: { onStart: (plan: 'monthly' | 'yearly') => void }) {
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center">
-        <Tag size={40} className="mx-auto text-blue-700 mb-2" />
+      <div className="text-center">
+        <Tag size={36} className="mx-auto text-blue-700 mb-2" />
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
-        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ 30 दिन</span></p>
-        <p className="text-sm text-slate-500">या ₹3,000 / 365 दिन</p>
-        <p className="text-xs text-amber-700 font-semibold mt-2">Cashfree से सुरक्षित भुगतान · मैन्युअल नवीनीकरण</p>
-        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">प्लान देखें</button>
+        <p className="text-sm text-slate-500 mt-1">अपनी जरूरत के अनुसार अवधि चुनें।</p>
       </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-white rounded-2xl border-2 border-blue-200 p-4 text-center">
+          <p className="text-sm font-bold text-slate-700">30 दिन</p>
+          <p className="text-2xl font-extrabold text-blue-700 mt-2">₹300</p>
+          <button onClick={() => onStart('monthly')} className="mt-4 w-full py-3 rounded-xl bg-blue-700 text-white text-sm font-bold">मासिक चुनें</button>
+        </div>
+        <div className="bg-white rounded-2xl border-2 border-emerald-200 p-4 text-center">
+          <p className="text-sm font-bold text-slate-700">365 दिन</p>
+          <p className="text-2xl font-extrabold text-emerald-700 mt-2">₹3,000</p>
+          <button onClick={() => onStart('yearly')} className="mt-4 w-full py-3 rounded-xl bg-emerald-700 text-white text-sm font-bold">सालाना चुनें</button>
+        </div>
+      </div>
+      <p className="text-xs text-center text-slate-500">Cashfree से सुरक्षित भुगतान · अवधि पूरी होने पर मैन्युअल नवीनीकरण</p>
     </div>
   );
 }
