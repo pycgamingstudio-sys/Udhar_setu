@@ -1,0 +1,194 @@
+import { useState, useMemo } from 'react';
+import { Search, CircleAlert, ClipboardList, CheckCheck, SearchX, Undo2 } from 'lucide-react';
+import type { AppData, Entry, Filter } from '@/types';
+import { formatRupee, daysOld, isRed } from '@/lib/format';
+import { sortEntries, redEntries } from '@/lib/store';
+import EntryCard from '@/components/EntryCard';
+
+interface Props {
+  data: AppData;
+  onWhatsApp: (e: Entry) => void;
+  onCall: (e: Entry) => void;
+  onCancel: (e: Entry) => void;
+  onEdit: (e: Entry) => void;
+  onPartial: (e: Entry) => void;
+  onMerge: (e: Entry) => void;
+}
+
+const filters: Array<{ id: Filter['type']; label: string }> = [
+  { id: 'all', label: 'सब' },
+  { id: 'red', label: 'लाल अलर्ट (4+ दिन)' },
+  { id: 'recent', label: 'हाल के' },
+];
+
+export function ActiveView({ data, onWhatsApp, onCall, onCancel, onEdit, onPartial, onMerge }: Props) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter['type']>('all');
+
+  const sorted = useMemo(() => sortEntries(data.entries), [data.entries]);
+  const red = useMemo(() => redEntries(data), [data]);
+  const redAmount = red.reduce((s, e) => s + e.amount, 0);
+  const total = data.entries.reduce((s, e) => s + e.amount, 0);
+  const uniqueCustomers = new Set(data.entries.map((e) => e.customerId)).size;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    let list = sorted;
+    if (filter === 'red') list = list.filter((e) => isRed(daysOld(e.date)));
+    if (filter === 'recent') list = list.filter((e) => daysOld(e.date) <= 2);
+    if (q) {
+      list = list.filter((e) => {
+        if (e.customerName.toLowerCase().includes(q)) return true;
+        if (q.replace(/\D/g, '').length >= 2 && e.phone.includes(q.replace(/\D/g, ''))) return true;
+        if (String(e.amount).includes(q)) return true;
+        return false;
+      });
+    }
+    return list;
+  }, [sorted, filter, query]);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-gradient-to-br from-blue-700 to-blue-600 rounded-3xl p-5 text-white shadow-lg">
+        <p className="text-blue-100 text-sm font-medium">कुल चल रहा उधार</p>
+        <p className="text-4xl font-extrabold mt-1 tracking-tight">{formatRupee(total)}</p>
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          <div className="bg-white/15 backdrop-blur rounded-2xl px-4 py-3">
+            <p className="text-blue-100 text-xs">ग्राहक</p>
+            <p className="text-xl font-bold">{uniqueCustomers}</p>
+          </div>
+          <div className={`rounded-2xl px-4 py-3 ${red.length ? 'bg-red-500/90' : 'bg-white/15 backdrop-blur'}`}>
+            <p className="text-xs text-white/90">लाल अलर्ट (4+ दिन)</p>
+            <p className="text-xl font-bold">{red.length} · {formatRupee(redAmount)}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="relative">
+        <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="नाम, नंबर के आखिरी अंक, या रकम से खोजें"
+          className="w-full border border-slate-300 rounded-2xl pl-11 pr-4 py-3 text-base bg-white focus:ring-2 focus:ring-blue-600 outline-none"
+        />
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+        {filters.map((f) => (
+          <button
+            key={f.id}
+            onClick={() => setFilter(f.id)}
+            className={`shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition ${
+              filter === f.id ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-600 border-slate-300'
+            }`}
+          >
+            {f.label}
+            {f.id === 'red' && red.length > 0 && (
+              <span className={`ml-1.5 text-xs font-bold ${filter === f.id ? 'text-red-200' : 'text-red-600'}`}>{red.length}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        data.entries.length === 0 ? (
+          <div className="text-center py-14 px-4">
+            <div className="text-6xl mb-3">🎉</div>
+            <p className="text-2xl font-extrabold text-slate-800">सब क्लियर!</p>
+            <p className="text-slate-500 mt-1">कोई उधार बाकी नहीं है। शुभकामनाएं!</p>
+          </div>
+        ) : (
+          <div className="text-center py-10 text-slate-500 flex flex-col items-center gap-2">
+            <SearchX size={32} />
+            <p>कुछ नहीं मिला — खोज या फिल्टर बदलें</p>
+          </div>
+        )
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((entry) => (
+            <EntryCard
+              key={entry.id}
+              entry={entry}
+              data={data}
+              onWhatsApp={onWhatsApp}
+              onCall={onCall}
+              onCancel={onCancel}
+              onEdit={onEdit}
+              onPartial={onPartial}
+              onMerge={onMerge}
+            />
+          ))}
+        </div>
+      )}
+
+      {data.entries.length > 0 && filtered.length > 0 && (
+        <p className="text-xs text-slate-400 text-center pt-2 flex items-center justify-center gap-1">
+          <CircleAlert size={12} /> 4 दिन से ज़्यादा पुराना उधार अपने आप लाल में सबसे ऊपर आ जाता है
+        </p>
+      )}
+      <div className="h-2" />
+    </div>
+  );
+}
+
+export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (historyId: string) => void }) {
+  const weekly = data.history.filter((h) => {
+    if (!h.settledDate) return false;
+    const d = new Date(h.settledDate);
+    return Date.now() - d.getTime() < 7 * 86400000;
+  });
+  const weeklyNew = data.entries.filter((e) => Date.now() - new Date(e.createdAt).getTime() < 7 * 86400000).length;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4">
+          <p className="text-xs text-slate-500 flex items-center gap-1"><ClipboardList size={12} /> इस हफ्ते नए उधार</p>
+          <p className="text-2xl font-extrabold text-blue-700">{weeklyNew}</p>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4">
+          <p className="text-xs text-slate-500 flex items-center gap-1"><CheckCheck size={12} /> इस हफ्ते चुकाए / कैंसिल</p>
+          <p className="text-2xl font-extrabold text-green-700">{weekly.length}</p>
+        </div>
+      </div>
+
+      {data.history.length === 0 ? (
+        <div className="text-center py-14 px-4">
+          <div className="text-5xl mb-3">📖</div>
+          <p className="text-xl font-bold text-slate-800">अभी कोई इतिहास नहीं</p>
+          <p className="text-slate-500 mt-1 text-sm">चुकाया या कैंसिल किया उधार यहाँ दिखेगा।</p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {data.history.map((h) => {
+            const cust = data.customers.find((c) => c.history.some((x) => x.id === h.id));
+            return (
+              <div key={h.id} className="bg-white border border-slate-200 rounded-2xl p-4">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">{cust?.name ?? '—'}</p>
+                    <p className="text-xs text-slate-500">
+                      {h.amount ? `${formatRupee(h.amount)} का उधार` : 'एंट्री'} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
+                    </p>
+                    {h.note && <p className="text-xs text-slate-400 mt-0.5">{h.note}</p>}
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className={`font-extrabold ${h.kind === 'cancelled-deleted' ? 'text-slate-400 line-through' : 'text-green-700'}`}>
+                      {h.kind === 'cancelled-deleted' ? 'डिलीट' : formatRupee(h.settledAmount)}
+                    </p>
+                    {h.kind !== 'cancelled-deleted' && (
+                      <button onClick={() => onReopen(h.id)} className="text-xs text-blue-700 font-semibold underline underline-offset-2 mt-1 flex items-center gap-1 ml-auto">
+                        <Undo2 size={11} /> दोबारा खोलें
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

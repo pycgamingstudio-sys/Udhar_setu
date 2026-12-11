@@ -1,0 +1,243 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X } from 'lucide-react';
+import type { AppData, Entry, View } from '@/types';
+import { loadData, saveData, saveSession, loadSession, reopenEntry } from '@/lib/store';
+import QuickEntry from '@/components/QuickEntry';
+import { ActiveView, HistoryView } from '@/components/Views';
+import SettingsView from '@/components/SettingsView';
+import SignInModal from '@/components/SignInModal';
+import PricingModal from '@/components/PricingModal';
+import { CancelModal, EditModal, PartialModal, MergeModal } from '@/components/EntryModals';
+import { openWhatsApp } from '@/components/EntryCard';
+
+interface Toast {
+  message: string;
+  undo?: () => void;
+}
+
+export default function App() {
+  const [data, setData] = useState<AppData>(() => loadData());
+  const [view, setView] = useState<View>('active');
+  const [showSignIn, setShowSignIn] = useState(false);
+  const [showPricing, setShowPricing] = useState(false);
+  const [session, setSession] = useState(() => loadSession());
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
+  const [pendingReopen, setPendingReopen] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveData(data);
+  }, [data]);
+
+  useEffect(() => {
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }, []);
+
+  const showToast = useCallback((message: string, undo?: () => void) => {
+    setToast({ message, undo });
+    setTimeout(() => setToast(null), undo ? 6000 : 3000);
+  }, []);
+
+  const commit = useCallback((next: AppData, message: string) => {
+    setData({ ...next });
+    showToast(message);
+  }, [showToast]);
+
+  const handleWhatsApp = (entry: Entry) => {
+    if (!entry.phone || entry.phone.length !== 10) {
+      showToast('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)');
+      return;
+    }
+    const sent = openWhatsApp(entry, data.shopName);
+    if (sent) {
+      const next = { ...data };
+      const target = next.entries.find((e) => e.id === entry.id);
+      if (target) {
+        const today = new Date();
+        target.reminderSentOn = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        setData(next);
+      }
+      showToast('WhatsApp खुल रहा है — मैसेज भेजें');
+    }
+  };
+
+  const handleCall = (entry: Entry) => {
+    if (!entry.phone) { showToast('फोन नंबर सही नहीं है'); return; }
+    window.location.href = `tel:+91${entry.phone}`;
+  };
+
+  const handleReopen = (historyId: string) => {
+    if (pendingReopen) return;
+    setPendingReopen(historyId);
+    const next = reopenEntry({ ...data, customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), entries: [...data.entries], history: [...data.history] }, historyId);
+    setPendingReopen(null);
+    setData(next);
+    showToast('एंट्री दोबारा चालू उधार में खोली गई');
+  };
+
+  const navItems: Array<{ id: View; label: string; icon: typeof Wallet }> = [
+    { id: 'active', label: 'चलता उधार', icon: Wallet },
+    { id: 'history', label: 'कैंसिलेशन', icon: ClipboardList },
+    { id: 'pricing', label: 'प्राइसिंग', icon: Tag },
+    { id: 'settings', label: 'सेटिंग्स', icon: Settings },
+  ];
+
+  const redCount = useMemo(() => data.entries.filter((e) => {
+    const [y, m, d] = e.date.split('-').map(Number);
+    const taken = new Date(y, m - 1, d);
+    const now = new Date();
+    return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) > 4;
+  }).length, [data.entries]);
+
+  return (
+    <div className="min-h-screen bg-blue-50/60 text-slate-900" style={{ fontFamily: "'Inter', 'Noto Sans Devanagari', system-ui, sans-serif" }}>
+      <header className="sticky top-0 z-40 bg-blue-700 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <button onClick={() => setView('active')} className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-lg font-bold">₹</div>
+            <div className="text-left">
+              <p className="font-extrabold leading-tight">Udhar Setu</p>
+              <p className="text-[11px] text-blue-200 leading-tight">{data.shopName}</p>
+            </div>
+          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => { setShowPricing(true); }}
+              className="relative px-3 py-2 rounded-xl text-sm font-semibold hover:bg-white/10 flex items-center gap-1.5"
+            >
+              <Tag size={18} />
+              <span className="hidden xs:inline">प्राइसिंग</span>
+            </button>
+            <button onClick={() => setShowSignIn(true)} className="p-2.5 rounded-xl hover:bg-white/10" aria-label="अकाउंट">
+              <UserCircle size={22} />
+            </button>
+          </div>
+        </div>
+        {redCount > 0 && (
+          <button onClick={() => setView('active')} className="w-full bg-red-600 text-white text-xs font-bold py-1.5 text-center">
+            🔴 {redCount} उधार 4+ दिन पुराने — रिमाइंडर भेजें
+          </button>
+        )}
+      </header>
+
+      <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
+        {view === 'active' && (
+          <>
+            <QuickEntry data={data} onCommit={commit} />
+            <div className="mt-5">
+              <ActiveView
+                data={data}
+                onWhatsApp={handleWhatsApp}
+                onCall={handleCall}
+                onCancel={(e) => setModal({ kind: 'cancel', entry: e })}
+                onEdit={(e) => setModal({ kind: 'edit', entry: e })}
+                onPartial={(e) => setModal({ kind: 'partial', entry: e })}
+                onMerge={(e) => setModal({ kind: 'merge', entry: e })}
+              />            </div>
+          </>
+        )}
+        {view === 'history' && <HistoryView data={data} onReopen={handleReopen} />}
+        {view === 'settings' && (
+          <SettingsView
+            data={data}
+            onCommit={commit}
+            shopName={data.shopName}
+            onShopName={(name) => setData({ ...data, shopName: name })}
+          />
+        )}
+        {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
+        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { saveSession(null); setSession(null); showToast('साइन आउट हो गया'); }} />}
+      </main>
+
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="max-w-lg mx-auto grid grid-cols-4">
+          {navItems.map((n) => {
+            const active = view === n.id;
+            return (
+              <button
+                key={n.id}
+                onClick={() => setView(n.id)}
+                className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${active ? 'text-blue-700' : 'text-slate-400'}`}
+              >
+                <n.icon size={20} />
+                {n.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {toast && (
+        <div className="fixed bottom-20 left-0 right-0 z-50 px-4 pointer-events-none">
+          <div className="max-w-lg mx-auto bg-slate-900 text-white rounded-2xl px-4 py-3 shadow-2xl flex items-center gap-3 text-sm font-semibold pointer-events-auto">
+            <span className="flex-1">{toast.message}</span>
+            {toast.undo && (
+              <button onClick={() => { toast.undo!(); setToast(null); }} className="flex items-center gap-1 text-blue-300 font-bold">
+                <Undo2 size={14} /> वापस लें
+              </button>
+            )}
+            <button onClick={() => setToast(null)} aria-label="बंद करें"><X size={16} /></button>
+          </div>
+        </div>
+      )}
+
+      <SignInModal
+        open={showSignIn}
+        guestMode={session?.mode === 'guest'}
+        onClose={() => setShowSignIn(false)}
+        onGoogle={() => { const s = { mode: 'google' as const, name: 'डेमो दुकानदार', email: 'demo@udharsetu.app' }; setSession(s); saveSession(s); setShowSignIn(false); showToast('Google साइन-इन हो गया (डेमो)'); }}
+        onSkip={() => { const s = { mode: 'guest' as const, name: 'Testing Mode' }; setSession(s); saveSession(s); setShowSignIn(false); setView('active'); showToast('Testing mode में आपका स्वागत है!'); }}
+      />
+
+      <PricingModal open={showPricing} onClose={() => setShowPricing(false)} data={data} onStart={() => { setShowPricing(false); setView('active'); }} />
+
+      {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+    </div>
+  );
+}
+
+function PricingInline({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center">
+        <Tag size={40} className="mx-auto text-blue-700 mb-2" />
+        <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
+        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ महीना</span></p>
+        <p className="text-sm text-slate-500">या ₹3,000 / साल (2 महीने फ्री)</p>
+        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">अभी शुरू करें</button>
+      </div>
+    </div>
+  );
+}
+
+function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'google' | 'guest'; name?: string; email?: string } | null; onOpenSignIn: () => void; onSignOut: () => void }) {
+  return (
+    <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
+      <UserCircle size={48} className="mx-auto text-slate-300" />
+      {session?.mode === 'google' ? (
+        <>
+          <p className="font-bold text-lg">{session.name}</p>
+          <p className="text-sm text-slate-500">{session.email}</p>
+          <button onClick={onSignOut} className="w-full py-3 rounded-2xl border border-slate-300 font-bold text-slate-700">साइन आउट</button>
+        </>
+      ) : session?.mode === 'guest' ? (
+        <>
+          <p className="font-bold text-lg">Testing Mode</p>
+          <p className="text-sm text-slate-500">आप बिना लॉगिन ऐप चला रहे हैं। डेटा इस फोन पर सेव है।</p>
+          <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">अकाउंट में साइन इन करें</button>
+        </>
+      ) : (
+        <>
+          <p className="font-bold text-lg">साइन इन करें</p>
+          <p className="text-sm text-slate-500">अपना हिसाब सुरक्षित रखने के लिए साइन इन करें।</p>
+          <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">साइन इन / अकाउंट</button>
+        </>
+      )}
+    </div>
+  );
+}
