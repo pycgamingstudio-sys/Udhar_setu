@@ -43,6 +43,7 @@ export default function PricingModal({ open, onClose, onStart, data }: Props) {
             <span className="text-slate-600 font-medium">{yearly ? '/ साल' : '/ महीना'}</span>
           </div>
           {yearly && <p className="text-xs text-green-700 font-semibold mt-1">₹600 की बचत — 2 महीने फ्री!</p>}
+          <p className="text-xs text-amber-700 font-semibold mt-2">ये प्रस्तावित कीमतें हैं। भुगतान और सब्सक्रिप्शन अभी चालू नहीं हैं।</p>
           <button
             onClick={() => setYearly(!yearly)}
             className="mt-3 text-sm text-blue-700 underline underline-offset-2 font-medium"
