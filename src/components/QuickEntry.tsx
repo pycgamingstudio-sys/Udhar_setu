@@ -28,6 +28,10 @@ export default function QuickEntry({ data, onCommit }: Props) {
     if (selected) amountRef.current?.focus();
   }, [selected]);
 
+  useEffect(() => {
+    setDate(todayLocal());
+  }, [todayLocal()]);
+
   const matches = findMatches(data, name, phone).filter((c) => c.id !== selected?.id);
   const showMatches = !selected && (name.trim().length >= 2 || phone.replace(/\D/g, '').length >= 3);
 
@@ -50,7 +54,7 @@ export default function QuickEntry({ data, onCommit }: Props) {
     setBusy(true);
     setError('');
     // Fresh data ref in case list changed
-    const result = addEntry(data, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
+    const result = addEntry({ ...data, entries: [...data.entries], customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), history: [...data.history] }, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
     setName('');
     setAmount('');
     setPhone('');
