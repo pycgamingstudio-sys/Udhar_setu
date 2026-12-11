@@ -25,6 +25,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
+  const [todayKey, setTodayKey] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [showSignIn, setShowSignIn] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
   const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
@@ -110,6 +111,15 @@ export default function App() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    const refreshDay = () => setTodayKey(new Date().toLocaleDateString('en-CA'));
+    const now = new Date();
+    const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const timer = window.setTimeout(() => { refreshDay(); }, Math.max(1000, nextMidnight - now.getTime() + 100));
+    const safety = window.setInterval(refreshDay, 60_000);
+    return () => { window.clearTimeout(timer); window.clearInterval(safety); };
+  }, [todayKey]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -225,7 +235,7 @@ export default function App() {
     const taken = new Date(y, m - 1, d);
     const now = new Date();
     return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) > 4;
-  }).length, [data.entries]);
+  }).length, [data.entries, todayKey]);
 
   return (
     <div className="min-h-screen bg-blue-50/60 text-slate-900" style={{ fontFamily: "'Inter', 'Noto Sans Devanagari', system-ui, sans-serif" }}>
@@ -285,6 +295,7 @@ export default function App() {
             <div className="mt-5">
               <ActiveView
                 data={data}
+                todayKey={todayKey}
                 onWhatsApp={handleWhatsApp}
                 onCall={handleCall}
                 onCancel={(e) => setModal({ kind: 'cancel', entry: e })}
@@ -377,7 +388,7 @@ export default function App() {
         onRequireSignIn={() => setShowSignIn(true)}
       />
 
-      {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} onCancelled={() => setView('history')} />}
       {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
       {modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
       {modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
