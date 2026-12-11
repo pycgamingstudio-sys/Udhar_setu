@@ -155,7 +155,7 @@ export default function QuickEntry({ data, onCommit }: Props) {
             disabled={busy}
             className="flex-1 bg-blue-700 text-white font-bold text-lg rounded-2xl py-3.5 hover:bg-blue-800 active:scale-[0.98] transition disabled:opacity-60"
           >
-            कन्वर्ट
+            उधार जोड़ें
           </button>
           <button
             onClick={() => setBackdated(!backdated)}

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { Download, Upload, Database, Trash2, Smartphone, Store, ShieldCheck } from 'lucide-react';
+import { Download, Upload, Database, Trash2, Smartphone, Store } from 'lucide-react';
 import type { AppData } from '@/types';
-import { defaultData, sampleData } from '@/lib/store';
+import { defaultData } from '@/lib/store';
 
 interface Props {
   data: AppData;
@@ -88,24 +88,15 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><ShieldCheck size={18} className="text-blue-700" /> टेस्टिंग / डेमो</h3>
-        <div className="flex gap-2">
-          <button onClick={() => onCommit(sampleData(), 'सैंपल डेटा लोड हो गया')} className="flex-1 py-3 rounded-2xl bg-amber-100 text-amber-900 font-bold text-sm active:scale-[0.98] transition">
-            सैंपल डेटा लोड करें
-          </button>
-          <button
-            onClick={handleClear}
-            className={`flex-1 py-3 rounded-2xl font-bold text-sm active:scale-[0.98] transition ${
-              confirmClear === 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-red-600 text-white'
-            }`}
-          >
-            {confirmClear === 0 ? (
-              <span className="flex items-center justify-center gap-2"><Trash2 size={16} /> सारा डेटा साफ करें</span>
-            ) : (
-              'पक्का? फिर दबाएं'
-            )}
-          </button>
-        </div>
+        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Trash2 size={18} className="text-red-700" /> डेटा साफ करें</h3>
+        <button
+          onClick={handleClear}
+          className={`w-full py-3 rounded-2xl font-bold text-sm active:scale-[0.98] transition ${
+            confirmClear === 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-red-600 text-white'
+          }`}
+        >
+          {confirmClear === 0 ? 'सारा डेटा साफ करें' : 'पक्का? फिर दबाएं'}
+        </button>
         {confirmClear === 1 && <p className="text-xs text-red-600 font-semibold mt-2">ध्यान दें: सारा हिसाब मिट जाएगा। दोबारा दबाने पर साफ हो जाएगा।</p>}
       </div>
     </div>

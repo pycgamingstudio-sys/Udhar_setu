@@ -176,6 +176,7 @@ export default function App() {
   }, []);
 
   const commit = useCallback((next: AppData, message: string) => {
+    saveData(next, userId);
     setData({ ...next });
     showToast(message);
   }, [showToast]);
