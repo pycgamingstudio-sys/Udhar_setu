@@ -322,7 +322,8 @@ function PricingInline({ onStart }: { onStart: () => void }) {
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
         <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ महीना</span></p>
         <p className="text-sm text-slate-500">या ₹3,000 / साल (2 महीने फ्री)</p>
-        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">अभी शुरू करें</button>
+        <p className="text-xs text-amber-700 font-semibold mt-2">प्रस्तावित कीमतें — भुगतान अभी चालू नहीं है।</p>
+        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">प्लान देखें</button>
       </div>
     </div>
   );
