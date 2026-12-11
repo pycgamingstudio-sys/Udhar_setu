@@ -57,9 +57,16 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const plan = body?.plan;
-    const phone = String(body?.customer_phone ?? "").replace(/\D/g, "");
     if (plan !== "monthly" && plan !== "yearly") return json({ error: "Choose a valid plan." }, 400, origin);
-    if (!/^\d{10}$/.test(phone)) return json({ error: "Enter a valid 10-digit Indian mobile number." }, 400, origin);
+
+    const { data: profileRow, error: profileError } = await admin
+      .from("user_app_data")
+      .select("data")
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+    if (profileError || !profileRow) return json({ error: "Save your shop profile before purchasing a plan." }, 400, origin);
+    const phone = String(profileRow.data?.shopPhone ?? "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(phone)) return json({ error: "A valid shop mobile number is required in your profile." }, 400, origin);
 
     const amount = plan === "monthly" ? 300 : 3000;
     const orderId = `udhar_${crypto.randomUUID().replaceAll("-", "")}`;
