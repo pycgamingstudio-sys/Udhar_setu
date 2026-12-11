@@ -280,7 +280,28 @@ export default function App() {
         guestMode={session?.mode === 'guest'}
         onClose={() => setShowSignIn(false)}
         onGoogle={async () => { const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`); else setShowSignIn(false); }}
-        onSkip={() => { const s = { mode: 'guest' as const, name: 'Testing Mode' }; setUserId(null); setAuthReady(true); setSession(s); saveSession(s); setData(loadData()); setShowSignIn(false); setView('active'); showToast('Testing mode में आपका स्वागत है!'); }}
+        onSkip={() => {
+          const enterGuest = () => {
+            const s = { mode: 'guest' as const, name: 'Testing Mode' };
+            setUserId(null);
+            setCloudReady(false);
+            setAuthReady(true);
+            setSession(s);
+            saveSession(s);
+            setData(loadData());
+            setShowSignIn(false);
+            setView('active');
+            showToast('Testing mode में आपका स्वागत है!');
+          };
+          if (userId) {
+            void supabase.auth.signOut().then(({ error }) => {
+              if (error) showToast('Guest mode में नहीं जा सके। पहले साइन आउट करें।');
+              else enterGuest();
+            });
+          } else {
+            enterGuest();
+          }
+        }}
       />
 
       <PricingModal open={showPricing} onClose={() => setShowPricing(false)} data={data} onStart={() => { setShowPricing(false); setView('active'); }} />
