@@ -31,8 +31,8 @@ jobs:
       - run: npm run build
       - name: Type-check Supabase Edge Functions
         run: |
-          deno check --no-lock supabase/functions/cashfree-create-order/index.ts
-          deno check --no-lock supabase/functions/cashfree-webhook/index.ts
-          deno check --no-lock supabase/functions/cashfree-verify-order/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-create-order/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-webhook/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-verify-order/index.ts
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
