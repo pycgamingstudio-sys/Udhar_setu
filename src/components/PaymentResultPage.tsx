@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Clock3, XCircle, RefreshCw } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+
+type Result = 'checking' | 'paid' | 'failed' | 'pending' | 'error';
+
+interface Subscription {
+  plan: 'monthly' | 'yearly';
+  status: string;
+  current_period_start: string;
+  current_period_end: string;
+}
+
+interface Props {
+  orderId: string;
+  userId: string | null;
+  onOpenPlans: () => void;
+  onSubscriptionChange: (subscription: Subscription | null) => void;
+}
+
+export default function PaymentResultPage({ orderId, userId, onOpenPlans, onSubscriptionChange }: Props) {
+  const [result, setResult] = useState<Result>('checking');
+  const [message, setMessage] = useState('Cashfree से भुगतान की पुष्टि की जा रही है…');
+
+  const verify = async () => {
+    if (!userId) {
+      setResult('error');
+      setMessage('भुगतान की पुष्टि देखने के लिए उसी Google अकाउंट से साइन इन करें।');
+      return;
+    }
+    setResult('checking');
+    setMessage('Cashfree से भुगतान की पुष्टि की जा रही है…');
+    const { data, error } = await supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } });
+    if (error) {
+      setResult('error');
+      setMessage('अभी Cashfree से पुष्टि नहीं मिल सकी। कुछ देर बाद दोबारा जाँचें।');
+      return;
+    }
+    if (data?.status === 'paid') {
+      const { data: subscription } = await supabase
+        .from('user_subscriptions')
+        .select('plan,status,current_period_start,current_period_end')
+        .eq('user_id', userId)
+        .maybeSingle();
+      onSubscriptionChange(subscription as Subscription | null);
+      setResult('paid');
+      setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
+    } else if (data?.status === 'failed') {
+      setResult('failed');
+      setMessage('भुगतान पूरा नहीं हुआ। कोई नया प्लान सक्रिय नहीं किया गया। आप दोबारा कोशिश कर सकते हैं।');
+    } else {
+      setResult('pending');
+      setMessage('भुगतान की पुष्टि अभी लंबित है। भुगतान दोबारा न करें; कुछ देर बाद स्टेटस जाँचें।');
+    }
+  };
+
+  useEffect(() => { void verify(); }, [orderId, userId]);
+
+  const Icon = result === 'paid' ? CheckCircle2 : result === 'failed' ? XCircle : result === 'checking' || result === 'pending' ? Clock3 : RefreshCw;
+  const tone = result === 'paid' ? 'text-green-700 bg-green-50 border-green-200' : result === 'failed' ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-800 bg-amber-50 border-amber-200';
+
+  return (
+    <main className="min-h-screen bg-blue-50/60 px-4 py-10 flex items-center justify-center">
+      <section className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 text-center shadow-sm">
+        <div className={`mx-auto mb-4 h-16 w-16 rounded-full border flex items-center justify-center ${tone}`}>
+          <Icon size={32} className={result === 'checking' ? 'animate-pulse' : ''} />
+        </div>
+        <h1 className="text-xl font-extrabold text-slate-900">
+          {result === 'paid' ? 'भुगतान सफल' : result === 'failed' ? 'भुगतान असफल' : result === 'pending' ? 'भुगतान की पुष्टि लंबित' : result === 'checking' ? 'भुगतान सत्यापित हो रहा है' : 'पुष्टि उपलब्ध नहीं'}
+        </h1>
+        <p role="status" className="mt-3 text-sm text-slate-600">{message}</p>
+        <p className="mt-4 text-xs text-slate-400 break-all">Order ID: {orderId}</p>
+        <div className="mt-6 grid gap-2">
+          {(result === 'pending' || result === 'error') && (
+            <button onClick={() => void verify()} disabled={result === 'checking'} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60">स्टेटस दोबारा जाँचें</button>
+          )}
+          {(result === 'failed' || result === 'error') && (
+            <button onClick={onOpenPlans} className="w-full rounded-xl border border-slate-300 px-4 py-3 font-bold text-slate-700">प्लान पर वापस जाएँ</button>
+          )}
+          {result === 'paid' && (
+            <button onClick={onOpenPlans} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">ऐप पर जाएँ</button>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
