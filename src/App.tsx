@@ -263,7 +263,7 @@ export default function App() {
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
-              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free Trial' : 'Expired'}</p>
+              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
               <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
             </div>
             <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
