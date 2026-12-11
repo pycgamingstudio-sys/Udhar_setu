@@ -11,6 +11,7 @@ interface Props {
   data: AppData;
   userId: string | null;
   onSubscriptionChange: (subscription: Subscription | null) => void;
+  initialPlan: 'monthly' | 'yearly';
 }
 
 interface Subscription {
@@ -47,7 +48,7 @@ function loadCashfreeSdk() {
   });
 }
 
-export default function PricingModal({ open, onClose, onRequireSignIn, data, userId, onSubscriptionChange }: Props) {
+export default function PricingModal({ open, onClose, onRequireSignIn, data, userId, onSubscriptionChange, initialPlan }: Props) {
   const [yearly, setYearly] = useState(false);
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
@@ -55,6 +56,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
   const [subscription, setSubscription] = useState<Subscription | null>(null);
 
   useEffect(() => { setPhone(data.shopPhone ?? ''); }, [data.shopPhone, open]);
+  useEffect(() => { if (open) setYearly(initialPlan === 'yearly'); }, [initialPlan, open]);
 
   const refreshSubscription = useCallback(async () => {
     if (!userId) return;
