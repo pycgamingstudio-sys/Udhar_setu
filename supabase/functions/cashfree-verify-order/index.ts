@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return json({ error: "Invalid session." }, 401, origin);
 
     const { order_id: orderId } = await req.json();
-    if (typeof orderId !== "string" || !/^udhar_[a-f0-9-]{36,40}$/i.test(orderId)) {
+    if (typeof orderId !== "string" || !/^udhar_[a-f0-9-]{32,36}$/i.test(orderId)) {
       return json({ error: "Invalid order ID." }, 400, origin);
     }
 
