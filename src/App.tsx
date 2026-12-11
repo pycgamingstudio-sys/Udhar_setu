@@ -330,7 +330,7 @@ export default function App() {
           />
         )}
         {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
-        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
+        {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
           </>
         )}
       </main>
@@ -426,7 +426,7 @@ function PricingInline({ onStart }: { onStart: () => void }) {
   );
 }
 
-function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'google'; name?: string; email?: string } | null; onOpenSignIn: () => void; onSignOut: () => void }) {
+function AccountView({ session, data, onOpenSignIn, onSignOut }: { session: { mode: 'google'; name?: string; email?: string } | null; data: AppData; onOpenSignIn: () => void; onSignOut: () => void }) {
   return (
     <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
       <UserCircle size={48} className="mx-auto text-slate-300" />
@@ -434,6 +434,10 @@ function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'g
         <>
           <p className="font-bold text-lg">{session.name}</p>
           <p className="text-sm text-slate-500">{session.email}</p>
+          <div className="w-full rounded-2xl bg-slate-50 p-3 text-left text-sm space-y-2">
+            <p><span className="text-slate-500">दुकान का नाम:</span> <strong>{data.shopName || '—'}</strong></p>
+            <p><span className="text-slate-500">मोबाइल नंबर:</span> <strong>{data.shopPhone ? `+91 ${data.shopPhone}` : '—'}</strong></p>
+          </div>
           <button onClick={onSignOut} className="w-full py-3 rounded-2xl border border-slate-300 font-bold text-slate-700">साइन आउट</button>
         </>
       ) : (
