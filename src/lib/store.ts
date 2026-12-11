@@ -2,6 +2,7 @@ import type { AppData, Customer, Entry, HistoryEntry } from '@/types';
 import { cleanPhone, todayLocal } from '@/lib/format';
 
 const KEY = 'udhar-setu-data-v1';
+const dataKey = (userId?: string | null) => userId ? `${KEY}:${userId}` : KEY;
 const SESSION_KEY = 'udhar-setu-session-v1';
 
 export const defaultData = (): AppData => ({
@@ -12,9 +13,9 @@ export const defaultData = (): AppData => ({
   history: [],
 });
 
-export function loadData(): AppData {
+export function loadData(userId?: string | null): AppData {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(dataKey(userId));
     if (!raw) return defaultData();
     const parsed = JSON.parse(raw) as AppData;
     if (!parsed || !Array.isArray(parsed.entries) || !Array.isArray(parsed.customers)) return defaultData();
@@ -24,8 +25,8 @@ export function loadData(): AppData {
   }
 }
 
-export function saveData(data: AppData): void {
-  localStorage.setItem(KEY, JSON.stringify(data));
+export function saveData(data: AppData, userId?: string | null): void {
+  localStorage.setItem(dataKey(userId), JSON.stringify(data));
 }
 
 export function saveSession(session: { mode: 'google' | 'guest'; name?: string; email?: string } | null): void {
