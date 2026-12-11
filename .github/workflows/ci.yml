@@ -7,7 +7,11 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -19,8 +23,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Apply compatible dependency security fixes
-        run: npm audit fix || true
       - run: npm run typecheck
       - name: Report dependency audit summary
         run: |
@@ -28,13 +30,3 @@ jobs:
           node -e "const a=require('/tmp/npm-audit.json'); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + ', fix=' + JSON.stringify(v.fixAvailable))"
       - run: npm run lint
       - run: npm run build
-      - name: Commit verified dependency lockfile updates
-        if: github.event_name == 'push'
-        run: |
-          if ! git diff --quiet -- package.json package-lock.json; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add package.json package-lock.json
-            git commit -m 'fix: update vulnerable npm dependencies'
-            git push
-          fi
