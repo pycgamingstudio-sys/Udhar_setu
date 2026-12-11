@@ -1,0 +1,130 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const PROJECT_REF = "bvmrklbcigotmjzbptgt";
+const cors = (origin: string) => ({
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+
+function json(body: unknown, status = 200, origin = "*") {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors(origin), "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "*";
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const legacyServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const adminKey = secretKeys ? JSON.parse(secretKeys).default : legacyServiceKey;
+    const clientId = Deno.env.get("CASHFREE_CLIENT_ID");
+    const clientSecret = Deno.env.get("CASHFREE_CLIENT_SECRET");
+    const appBaseUrl = Deno.env.get("APP_BASE_URL");
+    const environment = Deno.env.get("CASHFREE_ENV") ?? "sandbox";
+
+    if (!supabaseUrl || !adminKey || !clientId || !clientSecret || !appBaseUrl) {
+      return json({ error: "Payment is not configured yet. Ask the app administrator to finish payment setup." }, 503, origin);
+    }
+    if (!["sandbox", "production"].includes(environment)) {
+      return json({ error: "Invalid CASHFREE_ENV configuration." }, 500, origin);
+    }
+
+    const baseUrl = new URL(appBaseUrl);
+    if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost") {
+      return json({ error: "APP_BASE_URL must use HTTPS." }, 500, origin);
+    }
+    const allowedOrigin = baseUrl.origin;
+    if (origin !== "*" && origin !== allowedOrigin && !/^http:\/\/localhost(:\d+)?$/.test(origin)) {
+      return json({ error: "Origin not allowed." }, 403, origin);
+    }
+
+    const authHeader = req.headers.get("Authorization");
+    const accessToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!accessToken) return json({ error: "Sign in before purchasing a plan." }, 401, origin);
+
+    const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    if (authError || !authData.user) return json({ error: "Your session is invalid. Please sign in again." }, 401, origin);
+
+    const body = await req.json();
+    const plan = body?.plan;
+    const phone = String(body?.customer_phone ?? "").replace(/\D/g, "");
+    if (plan !== "monthly" && plan !== "yearly") return json({ error: "Choose a valid plan." }, 400, origin);
+    if (!/^\d{10}$/.test(phone)) return json({ error: "Enter a valid 10-digit Indian mobile number." }, 400, origin);
+
+    const amount = plan === "monthly" ? 300 : 3000;
+    const orderId = `udhar_${crypto.randomUUID().replaceAll("-", "")}`;
+    const webhookUrl = `https://${PROJECT_REF}.supabase.co/functions/v1/cashfree-webhook`;
+    const apiBase = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
+
+    const { error: insertError } = await admin.from("cashfree_orders").insert({
+      order_id: orderId,
+      user_id: authData.user.id,
+      plan,
+      amount,
+      currency: "INR",
+      status: "CREATED",
+    });
+    if (insertError) throw new Error("Could not create payment record.");
+
+    const cashfreeResponse = await fetch(`${apiBase}/orders`, {
+      method: "POST",
+      headers: {
+        "x-client-id": clientId,
+        "x-client-secret": clientSecret,
+        "x-api-version": "2025-01-01",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "x-idempotency-key": orderId,
+      },
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: amount,
+        order_currency: "INR",
+        customer_details: {
+          customer_id: authData.user.id,
+          customer_phone: phone,
+          ...(authData.user.email ? { customer_email: authData.user.email } : {}),
+        },
+        order_meta: {
+          return_url: `${baseUrl.origin}/?payment=complete&order_id={order_id}`,
+          notify_url: webhookUrl,
+        },
+        order_note: `Udhar Setu ${plan} plan`,
+      }),
+    });
+
+    const result = await cashfreeResponse.json().catch(() => ({}));
+    if (!cashfreeResponse.ok || typeof result.payment_session_id !== "string") {
+      await admin.from("cashfree_orders").update({
+        status: "FAILED", cf_order_status: "CREATE_FAILED", updated_at: new Date().toISOString(),
+      }).eq("order_id", orderId);
+      return json({ error: "Cashfree could not create the payment session. Check the payment credentials and try again." }, 502, origin);
+    }
+
+    await admin.from("cashfree_orders").update({
+      status: "PENDING",
+      cf_order_status: result.order_status ?? "ACTIVE",
+      payment_session_id: result.payment_session_id,
+      updated_at: new Date().toISOString(),
+    }).eq("order_id", orderId);
+
+    return json({
+      order_id: orderId,
+      payment_session_id: result.payment_session_id,
+      environment,
+    }, 200, origin);
+  } catch (error) {
+    console.error("cashfree-create-order failed", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Unable to start payment right now. Please try again." }, 500, origin);
+  }
+});
