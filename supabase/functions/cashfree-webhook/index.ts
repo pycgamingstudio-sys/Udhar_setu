@@ -1,8 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const PROJECT_REF = "bvmrklbcigotmjzbptgt";
-
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
