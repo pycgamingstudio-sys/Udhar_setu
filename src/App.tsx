@@ -155,6 +155,23 @@ export default function App() {
     }
   }, []);
 
+  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
+    if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
+      setAccess({ kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end });
+      setShowPricing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
+    const remaining = new Date(access.endsAt).getTime() - Date.now();
+    const timer = window.setTimeout(() => {
+      setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
+      setShowPricing(true);
+    }, Math.max(0, remaining));
+    return () => window.clearTimeout(timer);
+  }, [userId, access.kind, access.endsAt]);
+
   const showToast = useCallback((message: string, undo?: () => void) => {
     setToast({ message, undo });
     setTimeout(() => setToast(null), undo ? 6000 : 3000);
@@ -370,6 +387,7 @@ export default function App() {
         onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
         data={data}
         userId={userId}
+        onSubscriptionChange={syncSubscription}
         onRequireSignIn={() => setShowSignIn(true)}
       />
 
