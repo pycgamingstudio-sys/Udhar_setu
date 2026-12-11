@@ -12,6 +12,7 @@ import PricingModal from '@/components/PricingModal';
 import PaymentResultPage from '@/components/PaymentResultPage';
 import { CancelModal, EditModal, PartialModal, MergeModal } from '@/components/EntryModals';
 import { openWhatsApp } from '@/components/EntryCard';
+import { todayLocal } from '@/lib/format';
 
 interface Toast {
   message: string;
@@ -25,7 +26,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
-  const [todayKey, setTodayKey] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [todayKey, setTodayKey] = useState(() => todayLocal());
   const [showSignIn, setShowSignIn] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
   const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
@@ -291,7 +292,7 @@ export default function App() {
           <>
         {view === 'active' && (
           <>
-            <QuickEntry data={data} onCommit={commit} />
+            <QuickEntry data={data} todayKey={todayKey} onCommit={commit} />
             <div className="mt-5">
               <ActiveView
                 data={data}
