@@ -7,10 +7,11 @@ import MatchList, { HistoryBanner } from '@/components/MatchList';
 
 interface Props {
   data: AppData;
+  todayKey: string;
   onCommit: (data: AppData, message: string) => void;
 }
 
-export default function QuickEntry({ data, onCommit }: Props) {
+export default function QuickEntry({ data, todayKey, onCommit }: Props) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [phone, setPhone] = useState('');
@@ -30,7 +31,7 @@ export default function QuickEntry({ data, onCommit }: Props) {
 
   useEffect(() => {
     setDate(todayLocal());
-  }, [todayLocal()]);
+  }, [todayKey]);
 
   const matches = findMatches(data, name, phone).filter((c) => c.id !== selected?.id);
   const showMatches = !selected && (name.trim().length >= 2 || phone.replace(/\D/g, '').length >= 3);
