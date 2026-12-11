@@ -344,7 +344,6 @@ export default function App() {
 
       <SignInModal
         open={showSignIn}
-        guestMode={session?.mode === 'guest'}
         onClose={() => setShowSignIn(false)}
         onGoogle={async () => {
           try {
@@ -355,31 +354,7 @@ export default function App() {
             showToast('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
           }
         }}
-        onSkip={() => {
-          const enterGuest = () => {
-            const s = { mode: 'guest' as const, name: 'Testing Mode' };
-            setUserId(null);
-            setAccess({ kind: 'expired' });
-            setCloudReady(false);
-            setAuthReady(true);
-            setSession(s);
-            saveSession(s);
-            setData(loadData());
-            setShowSignIn(false);
-            setView('active');
-            showToast('Testing mode में आपका स्वागत है!');
-          };
-          if (userId) {
-            void supabase.auth.signOut().then(({ error }) => {
-              if (error) showToast('Guest mode में नहीं जा सके। पहले साइन आउट करें।');
-              else enterGuest();
-            }).catch(() => {
-              showToast('Guest mode में नहीं जा सके। इंटरनेट कनेक्शन जांचें।');
-            });
-          } else {
-            enterGuest();
-          }
-        }}
+
       />
 
       {paymentOrderId && (
