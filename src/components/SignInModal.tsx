@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onGoogle: () => void;
+  onGoogle: () => Promise<void>;
   onSkip: () => void;
   guestMode: boolean;
 }
@@ -14,14 +14,13 @@ export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode
 
   if (!open) return null;
 
-  const handleGoogle = () => {
+  const handleGoogle = async () => {
     setLoading(true);
-    // Google OAuth wiring point: replace with Supabase/Firebase/OAuth provider call.
-    // For now, treat as demo sign-in so the flow stays testable.
-    setTimeout(() => {
+    try {
+      await onGoogle();
+    } finally {
       setLoading(false);
-      onGoogle();
-    }, 700);
+    }
   };
 
   return (
@@ -59,7 +58,7 @@ export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
-          Testing mode में डेटा सिर्फ इस फोन पर सेव होता है।
+          बिना साइन-इन के Testing Mode में डेटा सिर्फ इसी डिवाइस पर सेव होता है।
         </p>
       </div>
     </div>
