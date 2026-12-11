@@ -5,11 +5,9 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onGoogle: () => Promise<void>;
-  onSkip: () => void;
-  guestMode: boolean;
 }
 
-export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode }: Props) {
+export default function SignInModal({ open, onClose, onGoogle }: Props) {
   const [loading, setLoading] = useState(false);
 
   if (!open) return null;
@@ -49,16 +47,11 @@ export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode
             {loading ? 'साइन इन हो रहा है…' : 'Continue with Google'}
           </button>
 
-          <button
-            onClick={onSkip}
-            className="w-full rounded-2xl py-3.5 font-semibold bg-blue-700 text-white hover:bg-blue-800 active:scale-[0.98] transition"
-          >
-            {guestMode ? 'ऐप में वापस जाएं' : 'Skip / सीधे ऐप में जाएं (Testing Mode)'}
-          </button>
+          <p className="text-center text-sm text-slate-600">साइन इन के बाद 3 दिन का Free Trial शुरू होगा।</p>
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
-          बिना साइन-इन के Testing Mode में डेटा सिर्फ इसी डिवाइस पर सेव होता है।
+          आपका उधार डेटा आपके Google अकाउंट से सुरक्षित रूप से जुड़ा रहेगा।
         </p>
       </div>
     </div>
