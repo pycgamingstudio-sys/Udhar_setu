@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, X, PartyPopper, ShieldCheck } from 'lucide-react';
 import type { AppData } from '@/types';
 import { formatRupee } from '@/lib/format';
@@ -53,7 +53,7 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
   const [message, setMessage] = useState('');
   const [subscription, setSubscription] = useState<Subscription | null>(null);
 
-  const refreshSubscription = async () => {
+  const refreshSubscription = useCallback(async () => {
     if (!userId) return;
     const { data: row, error } = await supabase
       .from('user_subscriptions')
@@ -61,7 +61,7 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
       .eq('user_id', userId)
       .maybeSingle();
     if (!error) setSubscription(row as Subscription | null);
-  };
+  }, [userId]);
 
   useEffect(() => {
     if (!open || !userId) return;
@@ -89,7 +89,7 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
           window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
         });
     }
-  }, [open, userId]);
+  }, [open, userId, refreshSubscription]);
 
   if (!open) return null;
 
