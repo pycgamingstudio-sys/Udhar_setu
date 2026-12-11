@@ -7,7 +7,6 @@ import { supabase } from '@/lib/supabase';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onStart: () => void;
   onRequireSignIn: () => void;
   data: AppData;
   userId: string | null;
@@ -47,7 +46,7 @@ function loadCashfreeSdk() {
   });
 }
 
-export default function PricingModal({ open, onClose, onStart, onRequireSignIn, data, userId }: Props) {
+export default function PricingModal({ open, onClose, onRequireSignIn, data, userId }: Props) {
   const [yearly, setYearly] = useState(false);
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
