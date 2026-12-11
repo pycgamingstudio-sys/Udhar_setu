@@ -69,33 +69,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
   }, [userId, onSubscriptionChange]);
 
   useEffect(() => {
-    if (!open || !userId) return;
-    void refreshSubscription();
-
-    const params = new URLSearchParams(window.location.search);
-    const orderId = params.get('order_id');
-    if (params.get('payment') === 'complete' && orderId) {
-      setMessage('भुगतान की पुष्टि हो रही है…');
-      void supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } })
-        .then(async ({ data: result, error }) => {
-          if (error) {
-            setMessage('भुगतान Cashfree से जाँचा जा रहा है। थोड़ी देर बाद स्टेटस रीफ्रेश करें।');
-          } else if (result?.status === 'paid') {
-            setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
-          } else if (result?.status === 'failed') {
-            setMessage('भुगतान असफल हुआ। कोई प्लान सक्रिय नहीं किया गया। दोबारा कोशिश करें।');
-          } else {
-            setMessage('भुगतान अभी पुष्टि की प्रतीक्षा में है। Cashfree से पुष्टि होने तक प्लान सक्रिय नहीं होगा। स्टेटस रीफ्रेश करें।');
-          }
-          await refreshSubscription();
-        })
-        .finally(() => {
-          params.delete('payment');
-          params.delete('order_id');
-          const query = params.toString();
-          window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-        });
-    }
+    if (open && userId) void refreshSubscription();
   }, [open, userId, refreshSubscription]);
 
   if (!open) return null;
