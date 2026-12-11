@@ -354,13 +354,13 @@ export default function App() {
             showToast('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
           }
         }}
-
       />
 
       {paymentOrderId && (
         <PaymentResultPage
           orderId={paymentOrderId}
           userId={userId}
+          onRequireSignIn={() => setShowSignIn(true)}
           onSubscriptionChange={syncSubscription}
           onOpenPlans={() => {
             setPaymentOrderId(null);
