@@ -78,6 +78,17 @@ Deno.serve(async (req: Request) => {
       if (completeError) throw new Error("Could not activate subscription.");
       return json({ status: "paid" }, 200, origin);
     }
+    const failed = Array.isArray(payments) && payments.some((p) =>
+      ["FAILED", "USER_DROPPED", "CANCELLED"].includes(String(p.payment_status))
+    );
+    if (failed || ["EXPIRED", "TERMINATED"].includes(String(order.order_status))) {
+      await admin.from("cashfree_orders").update({
+        status: "FAILED",
+        cf_order_status: String(order.order_status ?? "FAILED"),
+        updated_at: new Date().toISOString(),
+      }).eq("order_id", orderId).neq("status", "PAID");
+      return json({ status: "failed" }, 200, origin);
+    }
     return json({ status: "pending" }, 200, origin);
   } catch (error) {
     console.error("cashfree-verify-order failed", error instanceof Error ? error.message : "unknown");
