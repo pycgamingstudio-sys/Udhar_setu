@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: storedOrder, error: orderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, user_id, status")
+      .select("order_id, user_id, status, amount, currency")
       .eq("order_id", orderId)
       .eq("user_id", authData.user.id)
       .maybeSingle();
@@ -66,6 +66,9 @@ Deno.serve(async (req: Request) => {
     const order = await orderRes.json().catch(() => ({}));
     const payments = await paymentsRes.json().catch(() => []);
     if (!orderRes.ok || !paymentsRes.ok) return json({ error: "Could not verify payment with Cashfree." }, 502, origin);
+    if (order.order_currency !== storedOrder.currency || Number(order.order_amount) !== Number(storedOrder.amount)) {
+      return json({ error: "Cashfree order amount or currency did not match." }, 409, origin);
+    }
 
     const success = Array.isArray(payments)
       ? payments.find((p) => p.payment_status === "SUCCESS")
