@@ -7,6 +7,7 @@ import EntryCard from '@/components/EntryCard';
 
 interface Props {
   data: AppData;
+  todayKey: string;
   onWhatsApp: (e: Entry) => void;
   onCall: (e: Entry) => void;
   onCancel: (e: Entry) => void;
@@ -21,12 +22,12 @@ const filters: Array<{ id: Filter['type']; label: string }> = [
   { id: 'recent', label: 'हाल के' },
 ];
 
-export function ActiveView({ data, onWhatsApp, onCall, onCancel, onEdit, onPartial, onMerge }: Props) {
+export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdit, onPartial, onMerge }: Props) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter['type']>('all');
 
-  const sorted = useMemo(() => sortEntries(data.entries), [data.entries]);
-  const red = useMemo(() => redEntries(data), [data]);
+  const sorted = useMemo(() => sortEntries(data.entries), [data.entries, todayKey]);
+  const red = useMemo(() => redEntries(data), [data, todayKey]);
   const redAmount = red.reduce((s, e) => s + e.amount, 0);
   const total = data.entries.reduce((s, e) => s + e.amount, 0);
   const uniqueCustomers = new Set(data.entries.map((e) => e.customerId)).size;
@@ -45,7 +46,7 @@ export function ActiveView({ data, onWhatsApp, onCall, onCancel, onEdit, onParti
       });
     }
     return list;
-  }, [sorted, filter, query]);
+  }, [sorted, filter, query, todayKey]);
 
   return (
     <div className="space-y-4">
