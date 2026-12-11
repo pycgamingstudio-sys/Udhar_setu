@@ -9,6 +9,7 @@ import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
 import SignInModal from '@/components/SignInModal';
 import PricingModal from '@/components/PricingModal';
+import PaymentResultPage from '@/components/PaymentResultPage';
 import { CancelModal, EditModal, PartialModal, MergeModal } from '@/components/EntryModals';
 import { openWhatsApp } from '@/components/EntryCard';
 
@@ -25,7 +26,8 @@ export default function App() {
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
   const [showSignIn, setShowSignIn] = useState(false);
-  const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete');
+  const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
+  const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
   const [session, setSession] = useState(() => {
     const stored = loadSession();
     return stored?.mode === 'guest' ? stored : null;
@@ -380,8 +382,21 @@ export default function App() {
         }}
       />
 
+      {paymentOrderId && (
+        <PaymentResultPage
+          orderId={paymentOrderId}
+          userId={userId}
+          onSubscriptionChange={syncSubscription}
+          onOpenPlans={() => {
+            setPaymentOrderId(null);
+            setShowPricing(true);
+            window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+          }}
+        />
+      )}
+
       <PricingModal
-        open={showPricing || Boolean(userId && access.kind === 'expired')}
+        open={!paymentOrderId && (showPricing || Boolean(userId && access.kind === 'expired'))}
         onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
         data={data}
         userId={userId}
