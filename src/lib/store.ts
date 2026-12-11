@@ -6,6 +6,7 @@ const dataKey = (userId?: string | null) => userId ? `${KEY}:${userId}` : KEY;
 export const defaultData = (): AppData => ({
   version: 1,
   shopName: 'मेरी दुकान',
+  shopPhone: '',
   entries: [],
   customers: [],
   history: [],
