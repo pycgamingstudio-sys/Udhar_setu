@@ -33,6 +33,7 @@ export interface Entry {
 export interface AppData {
   version: number;
   shopName: string;
+  shopPhone: string;
   entries: Entry[]; // active udhar
   customers: Customer[]; // includes past settled history
   history: HistoryEntry[]; // settled/cancelled records

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X } from 'lucide-react';
+import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X, Store, Phone } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
+import { cleanPhone } from '@/lib/format';
 import { loadData, saveData, reopenEntry } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
@@ -32,6 +33,9 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
+  const [profileName, setProfileName] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileError, setProfileError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -52,12 +56,18 @@ export default function App() {
       try {
         const cloudData = await loadCloudData(user.id);
         if (active) {
-          setData(cloudData ?? loadData(user.id));
+          const loaded = cloudData ?? loadData(user.id);
+          setData({ ...loaded, shopPhone: loaded.shopPhone ?? '' });
+          setProfileName(loaded.shopName === 'मेरी दुकान' ? '' : loaded.shopName);
+          setProfilePhone(loaded.shopPhone ?? '');
           setCloudReady(true);
         }
       } catch {
         if (active) {
-          setData(loadData(user.id));
+          const local = loadData(user.id);
+          setData({ ...local, shopPhone: local.shopPhone ?? '' });
+          setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
+          setProfilePhone(local.shopPhone ?? '');
           setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
           window.setTimeout(() => setToast(null), 4000);
         }
@@ -246,7 +256,7 @@ export default function App() {
               <Tag size={18} />
               <span className="hidden xs:inline">प्राइसिंग</span>
             </button>
-            <button onClick={() => setShowSignIn(true)} className="p-2.5 rounded-xl hover:bg-white/10" aria-label="अकाउंट">
+            <button onClick={() => userId ? setView('account') : setShowSignIn(true)} className="p-2.5 rounded-xl hover:bg-white/10" aria-label="प्रोफाइल">
               <UserCircle size={22} />
             </button>
           </div>
@@ -276,6 +286,22 @@ export default function App() {
             <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : 'आपका Free Trial समाप्त हो गया'}</h2>
             <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
             {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
+          </div>
+        ) : !data.shopName.trim() || data.shopName === 'मेरी दुकान' || cleanPhone(data.shopPhone).length !== 10 ? (
+          <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">
+            <div className="text-center">
+              <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-700"><Store size={28} /></div>
+              <h2 className="text-xl font-extrabold text-slate-900">आपकी दुकान की जानकारी</h2>
+              <p className="mt-1 text-sm text-slate-500">बस एक बार भरें। आपकी प्रोफाइल अपने आप सेव हो जाएगी।</p>
+            </div>
+            <label className="block text-sm font-semibold text-slate-700">दुकान का नाम
+              <input value={profileName} onChange={(e) => setProfileName(e.target.value)} maxLength={60} placeholder="जैसे शर्मा जनरल स्टोर" className="mt-1 w-full border border-slate-300 rounded-2xl px-4 py-3 font-normal" />
+            </label>
+            <label className="block text-sm font-semibold text-slate-700">मोबाइल नंबर
+              <div className="mt-1 flex items-center gap-2 border border-slate-300 rounded-2xl px-4"><Phone size={18} className="text-slate-400" /><span className="text-slate-500">+91</span><input value={profilePhone} onChange={(e) => setProfilePhone(e.target.value.replace(/\\D/g, '').slice(0, 10))} inputMode="numeric" maxLength={10} placeholder="10 अंकों का नंबर" className="w-full py-3 outline-none font-normal" /></div>
+            </label>
+            {profileError && <p role="alert" className="text-sm text-red-600">{profileError}</p>}
+            <button onClick={() => { const phone = cleanPhone(profilePhone); if (!profileName.trim()) { setProfileError('दुकान का नाम लिखें।'); return; } if (phone.length !== 10) { setProfileError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; } commit({ ...data, shopName: profileName.trim(), shopPhone: phone }, 'दुकान की प्रोफाइल सेव हो गई'); setProfileError(''); }} className="w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold">सेव करें और आगे बढ़ें</button>
           </div>
         ) : (
           <>
