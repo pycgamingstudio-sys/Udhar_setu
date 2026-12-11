@@ -19,25 +19,37 @@ npm run build
 
 ## Supabase
 
-The app uses the Udhar Setu Supabase project. The browser client uses the public publishable key; it is not a secret. The `user_app_data` table stores one JSON document per authenticated user. Row Level Security restricts every row to its owner. The app keeps a device-local cache and syncs signed-in data to Supabase.
+The browser client uses the public publishable key. The `user_app_data` table stores one JSON document per authenticated user; Row Level Security restricts each row to its owner. Signed-in data syncs through Supabase Realtime.
 
-Optional deployment variables:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
+## Google sign-in
 
-The project URL and publishable key have safe public defaults in `src/lib/supabase.ts`.
+1. Create a **Web application** OAuth client in Google Cloud Console.
+2. Add the deployed app origin under **Authorized JavaScript origins** (and `http://localhost:5173` for local development).
+3. Add this exact URI under **Authorized redirect URIs**:
+   `https://bvmrklbcigotmjzbptgt.supabase.co/auth/v1/callback`
+4. In Supabase Dashboard → Authentication → Providers → Google, enable Google and paste the OAuth Client ID and Client Secret.
+5. In Supabase Dashboard → Authentication → URL Configuration, set Site URL to the deployed app origin and add the deployed app URL plus `http://localhost:5173/**` to Redirect URLs.
 
-## Google sign-in setup required
+Google OAuth credentials must never be committed to this repository.
 
-The code uses Supabase Google OAuth. Before enabling it for users:
-1. Configure a Google OAuth Web client in Google Cloud.
-2. In Supabase Dashboard → Authentication → Providers → Google, enable Google and enter the OAuth client ID and client secret.
-3. Set the Supabase Site URL to the deployed app URL.
-4. Add the deployed app URL and local development URL to the Supabase redirect URL allow list.
-5. Confirm the OAuth consent screen is configured for the intended audience.
+## Cashfree payments
 
-Google OAuth credentials are intentionally not committed to this repository.
+The app creates fixed-price one-time Cashfree orders on the server. Monthly is INR 300 and yearly is INR 3,000. Renewals are manual; automatic recurring billing is not enabled.
+
+Set these **Edge Function secrets** in Supabase Dashboard → Edge Functions → Secrets:
+
+- `CASHFREE_CLIENT_ID`: Cashfree PG App ID / Client ID.
+- `CASHFREE_CLIENT_SECRET`: Cashfree PG Secret Key.
+- `CASHFREE_ENV`: `sandbox` for testing; change to `production` only after Cashfree enables live payments for the merchant.
+- `APP_BASE_URL`: the deployed app's HTTPS origin, without a trailing path.
+
+Cashfree webhook endpoint:
+`https://bvmrklbcigotmjzbptgt.supabase.co/functions/v1/cashfree-webhook`
+
+Subscribe to payment success, failure, and user-dropped events. The endpoint verifies Cashfree's HMAC signature using the raw request body and the same Cashfree Client Secret before checking the order with Cashfree and updating the subscription. Do not use a browser-supplied success redirect as proof of payment.
+
+The create-order and verify-order functions require a signed-in Supabase user. The webhook is public by design and verifies Cashfree's signature. Supabase service keys are injected by the Edge Function runtime and must never be placed in browser code or GitHub.
 
 ## Data safety
 
-Guest mode stores data only on the current browser/device. Sign in to use per-account cloud sync. Keep regular JSON backups from Settings. Do not put a Supabase service-role key in this frontend.
+Guest mode stores data only on the current browser/device. Sign in to use per-account cloud sync. Keep regular JSON backups from Settings.
