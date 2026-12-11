@@ -16,6 +16,7 @@ interface Props {
 interface Subscription {
   plan: 'monthly' | 'yearly';
   status: string;
+  current_period_start: string;
   current_period_end: string;
 }
 
@@ -57,7 +58,7 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
     if (!userId) return;
     const { data: row, error } = await supabase
       .from('user_subscriptions')
-      .select('plan,status,current_period_end')
+      .select('plan,status,current_period_start,current_period_end')
       .eq('user_id', userId)
       .maybeSingle();
     if (!error) setSubscription(row as Subscription | null);
@@ -77,8 +78,10 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
             setMessage('भुगतान Cashfree से जाँचा जा रहा है। थोड़ी देर बाद स्टेटस रीफ्रेश करें।');
           } else if (result?.status === 'paid') {
             setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
+          } else if (result?.status === 'failed') {
+            setMessage('भुगतान असफल हुआ। कोई प्लान सक्रिय नहीं किया गया। दोबारा कोशिश करें।');
           } else {
-            setMessage('भुगतान अभी पुष्टि की प्रतीक्षा में है। वेबहुक आते ही स्टेटस अपडेट होगा।');
+            setMessage('भुगतान अभी पुष्टि की प्रतीक्षा में है। Cashfree से पुष्टि होने तक प्लान सक्रिय नहीं होगा। स्टेटस रीफ्रेश करें।');
           }
           await refreshSubscription();
         })
@@ -152,7 +155,7 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
           <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-3 text-sm">
             <p className="font-bold text-green-800">{active ? 'आपका प्लान सक्रिय है' : 'आपका पिछला प्लान समाप्त हो गया है'}</p>
             <p className="text-green-700 mt-1">
-              {subscription.plan === 'yearly' ? 'सालाना' : 'मासिक'} प्लान · {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')} तक
+              {subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString('hi-IN')} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')}
             </p>
             <button onClick={() => void refreshSubscription()} className="mt-2 underline text-green-800 font-semibold">स्टेटस रीफ्रेश करें</button>
           </div>
@@ -163,14 +166,14 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
           <h3 className="font-bold text-slate-900 text-lg">Udhar Setu</h3>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-blue-700">{yearly ? '₹3,000' : '₹300'}</span>
-            <span className="text-slate-600 font-medium">{yearly ? '/ साल' : '/ महीना'}</span>
+            <span className="text-slate-600 font-medium">{yearly ? '/ 365 दिन' : '/ 30 दिन'}</span>
           </div>
-          {yearly && <p className="text-xs text-green-700 font-semibold mt-1">₹600 की बचत — 2 महीने फ्री!</p>}
+          {yearly && <p className="text-xs text-green-700 font-semibold mt-1">365 दिन की सदस्यता</p>}
           <button
             onClick={() => setYearly(!yearly)}
             className="mt-3 text-sm text-blue-700 underline underline-offset-2 font-medium"
           >
-            {yearly ? 'महीने का प्लान देखें' : 'साल का सेवर प्लान देखें (₹3,000/साल)'}
+            {yearly ? '30 दिन वाला प्लान देखें (₹300)' : '365 दिन वाला प्लान देखें (₹3,000)'}
           </button>
 
           <ul className="mt-4 space-y-2.5">
@@ -209,14 +212,8 @@ export default function PricingModal({ open, onClose, onStart, onRequireSignIn, 
           >
             {loading ? 'Cashfree Checkout खुल रहा है…' : userId ? 'Cashfree से भुगतान करें' : 'साइन इन करके भुगतान करें'}
           </button>
-          <button
-            onClick={onStart}
-            className="w-full rounded-2xl py-3 font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition"
-          >
-            अभी डेमो इस्तेमाल करें
-          </button>
         </div>
-        <p className="text-[11px] text-slate-500 text-center mt-3">यह एक बार का भुगतान है। अपने आप अगला भुगतान नहीं कटेगा; नवीनीकरण मैन्युअल होगा।</p>
+        <p className="text-[11px] text-slate-500 text-center mt-3">भुगतान एक बार होगा। 30 दिन या 365 दिन की अवधि के बाद मैन्युअल रिचार्ज करना होगा।</p>
 
         {data.entries.length > 0 && (
           <p className="text-xs text-slate-400 text-center mt-4 flex items-center justify-center gap-1">
