@@ -24,7 +24,7 @@ export default function App() {
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
   const [showSignIn, setShowSignIn] = useState(false);
-  const [showPricing, setShowPricing] = useState(false);
+  const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete');
   const [session, setSession] = useState(() => {
     const stored = loadSession();
     return stored?.mode === 'guest' ? stored : null;
@@ -316,7 +316,14 @@ export default function App() {
         }}
       />
 
-      <PricingModal open={showPricing} onClose={() => setShowPricing(false)} data={data} onStart={() => { setShowPricing(false); setView('active'); }} />
+      <PricingModal
+        open={showPricing}
+        onClose={() => setShowPricing(false)}
+        data={data}
+        userId={userId}
+        onRequireSignIn={() => setShowSignIn(true)}
+        onStart={() => { setShowPricing(false); setView('active'); }}
+      />
 
       {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
       {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
