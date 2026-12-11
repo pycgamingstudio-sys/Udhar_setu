@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
-import { loadData, saveData, saveSession, loadSession, reopenEntry } from '@/lib/store';
+import { loadData, saveData, reopenEntry } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
@@ -28,10 +28,7 @@ export default function App() {
   const [showSignIn, setShowSignIn] = useState(false);
   const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
   const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
-  const [session, setSession] = useState(() => {
-    const stored = loadSession();
-    return stored?.mode === 'guest' ? stored : null;
-  });
+  const [session, setSession] = useState<{ mode: 'google'; name?: string; email?: string } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
@@ -94,15 +91,16 @@ export default function App() {
       if (authSession?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
         void hydrateUser(authSession.user);
       } else if (event === 'SIGNED_OUT') {
+        setShowSignIn(true);
         hydratedUserId = null;
         setUserId(null);
         setAccess({ kind: 'checking' });
         setCloudReady(false);
         setSession(null);
-        saveSession(null);
         setData(loadData());
         setAuthReady(true);
       } else if (event === 'INITIAL_SESSION' && !authSession) {
+        setShowSignIn(true);
         setAuthReady(true);
       }
     });
@@ -344,14 +342,13 @@ export default function App() {
 
       <SignInModal
         open={showSignIn}
-        onClose={() => setShowSignIn(false)}
         onGoogle={async () => {
           try {
             const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
-            if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`);
-            else setShowSignIn(false);
-          } catch {
-            showToast('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
+            if (error) throw error;
+            setShowSignIn(false);
+          } catch (error) {
+            throw error instanceof Error ? error : new Error('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
           }
         }}
       />
@@ -402,7 +399,7 @@ function PricingInline({ onStart }: { onStart: () => void }) {
   );
 }
 
-function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'google' | 'guest'; name?: string; email?: string } | null; onOpenSignIn: () => void; onSignOut: () => void }) {
+function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'google'; name?: string; email?: string } | null; onOpenSignIn: () => void; onSignOut: () => void }) {
   return (
     <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center space-y-3">
       <UserCircle size={48} className="mx-auto text-slate-300" />
@@ -411,12 +408,6 @@ function AccountView({ session, onOpenSignIn, onSignOut }: { session: { mode: 'g
           <p className="font-bold text-lg">{session.name}</p>
           <p className="text-sm text-slate-500">{session.email}</p>
           <button onClick={onSignOut} className="w-full py-3 rounded-2xl border border-slate-300 font-bold text-slate-700">साइन आउट</button>
-        </>
-      ) : session?.mode === 'guest' ? (
-        <>
-          <p className="font-bold text-lg">Testing Mode</p>
-          <p className="text-sm text-slate-500">आप बिना लॉगिन ऐप चला रहे हैं। डेटा इस फोन पर सेव है।</p>
-          <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">अकाउंट में साइन इन करें</button>
         </>
       ) : (
         <>
