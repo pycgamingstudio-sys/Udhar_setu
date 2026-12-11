@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
         "x-api-version": "2025-01-01",
         "Content-Type": "application/json",
         "Accept": "application/json",
-        "x-idempotency-key": orderId,
+        "x-idempotency-key": crypto.randomUUID(),
       },
       body: JSON.stringify({
         order_id: orderId,
