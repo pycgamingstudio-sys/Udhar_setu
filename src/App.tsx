@@ -58,6 +58,7 @@ export default function App() {
         if (active) {
           setData(loadData(user.id));
           setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
+          window.setTimeout(() => setToast(null), 4000);
         }
       } finally {
         if (active) setAuthReady(true);
@@ -94,6 +95,7 @@ export default function App() {
     const timer = window.setTimeout(() => {
       void saveCloudData(userId, data).catch(() => {
         setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
+        window.setTimeout(() => setToast(null), 4000);
       });
     }, 450);
 
@@ -279,7 +281,15 @@ export default function App() {
         open={showSignIn}
         guestMode={session?.mode === 'guest'}
         onClose={() => setShowSignIn(false)}
-        onGoogle={async () => { const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } }); if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`); else setShowSignIn(false); }}
+        onGoogle={async () => {
+          try {
+            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+            if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`);
+            else setShowSignIn(false);
+          } catch {
+            showToast('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
+          }
+        }}
         onSkip={() => {
           const enterGuest = () => {
             const s = { mode: 'guest' as const, name: 'Testing Mode' };
@@ -297,6 +307,8 @@ export default function App() {
             void supabase.auth.signOut().then(({ error }) => {
               if (error) showToast('Guest mode में नहीं जा सके। पहले साइन आउट करें।');
               else enterGuest();
+            }).catch(() => {
+              showToast('Guest mode में नहीं जा सके। इंटरनेट कनेक्शन जांचें।');
             });
           } else {
             enterGuest();
