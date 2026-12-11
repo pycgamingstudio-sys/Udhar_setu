@@ -1,0 +1,100 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = (origin: string) => ({
+  "Access-Control-Allow-Origin": origin,
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+
+function json(body: unknown, status = 200, origin = "*") {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors(origin), "Content-Type": "application/json" },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "*";
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const adminKey = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const clientId = Deno.env.get("CASHFREE_CLIENT_ID");
+    const clientSecret = Deno.env.get("CASHFREE_CLIENT_SECRET");
+    const environment = Deno.env.get("CASHFREE_ENV") ?? "sandbox";
+    const appBaseUrl = Deno.env.get("APP_BASE_URL");
+    if (!supabaseUrl || !adminKey || !clientId || !clientSecret || !appBaseUrl) {
+      return json({ error: "Payment is not configured yet." }, 503, origin);
+    }
+
+    const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!token) return json({ error: "Sign in required." }, 401, origin);
+    const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await admin.auth.getUser(token);
+    if (authError || !authData.user) return json({ error: "Invalid session." }, 401, origin);
+
+    const { order_id: orderId } = await req.json();
+    if (typeof orderId !== "string" || !/^udhar_[a-f0-9-]{32,36}$/i.test(orderId)) {
+      return json({ error: "Invalid order ID." }, 400, origin);
+    }
+
+    const { data: storedOrder, error: orderError } = await admin
+      .from("cashfree_orders")
+      .select("order_id, user_id, status, amount, currency")
+      .eq("order_id", orderId)
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+    if (orderError || !storedOrder) return json({ error: "Order not found." }, 404, origin);
+    if (storedOrder.status === "PAID") return json({ status: "paid" }, 200, origin);
+
+    const apiBase = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
+    const headers = {
+      "x-client-id": clientId,
+      "x-client-secret": clientSecret,
+      "x-api-version": "2025-01-01",
+      "Accept": "application/json",
+    };
+    const [orderRes, paymentsRes] = await Promise.all([
+      fetch(`${apiBase}/orders/${encodeURIComponent(orderId)}`, { headers }),
+      fetch(`${apiBase}/orders/${encodeURIComponent(orderId)}/payments`, { headers }),
+    ]);
+    const order = await orderRes.json().catch(() => ({}));
+    const payments = await paymentsRes.json().catch(() => []);
+    if (!orderRes.ok || !paymentsRes.ok) return json({ error: "Could not verify payment with Cashfree." }, 502, origin);
+    if (order.order_currency !== storedOrder.currency || Number(order.order_amount) !== Number(storedOrder.amount)) {
+      return json({ error: "Cashfree order amount or currency did not match." }, 409, origin);
+    }
+
+    const success = Array.isArray(payments)
+      ? payments.find((p) => p.payment_status === "SUCCESS")
+      : null;
+    if (order.order_status === "PAID" && success?.cf_payment_id) {
+      const { error: completeError } = await admin.rpc("complete_cashfree_order", {
+        p_order_id: orderId,
+        p_cf_payment_id: String(success.cf_payment_id),
+      });
+      if (completeError) throw new Error("Could not activate subscription.");
+      return json({ status: "paid" }, 200, origin);
+    }
+    const failed = Array.isArray(payments) && payments.some((p) =>
+      ["FAILED", "USER_DROPPED", "CANCELLED"].includes(String(p.payment_status))
+    );
+    if (failed || ["EXPIRED", "TERMINATED"].includes(String(order.order_status))) {
+      await admin.from("cashfree_orders").update({
+        status: "FAILED",
+        cf_order_status: String(order.order_status ?? "FAILED"),
+        updated_at: new Date().toISOString(),
+      }).eq("order_id", orderId).neq("status", "PAID");
+      return json({ status: "failed" }, 200, origin);
+    }
+    return json({ status: "pending" }, 200, origin);
+  } catch (error) {
+    console.error("cashfree-verify-order failed", error instanceof Error ? error.message : "unknown");
+    return json({ error: "Unable to verify payment yet." }, 500, origin);
+  }
+});

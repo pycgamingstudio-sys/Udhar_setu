@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
 import { loadData, saveData, saveSession, loadSession, reopenEntry } from '@/lib/store';
+import { supabase } from '@/lib/supabase';
+import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
 import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
 import SignInModal from '@/components/SignInModal';
 import PricingModal from '@/components/PricingModal';
+import PaymentResultPage from '@/components/PaymentResultPage';
 import { CancelModal, EditModal, PartialModal, MergeModal } from '@/components/EntryModals';
 import { openWhatsApp } from '@/components/EntryCard';
 
@@ -17,23 +20,157 @@ interface Toast {
 
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
+  const [userId, setUserId] = useState<string | null>(null);
+  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
   const [showSignIn, setShowSignIn] = useState(false);
-  const [showPricing, setShowPricing] = useState(false);
-  const [session, setSession] = useState(() => loadSession());
+  const [paymentOrderId, setPaymentOrderId] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' ? new URLSearchParams(window.location.search).get('order_id') : null);
+  const [showPricing, setShowPricing] = useState(() => new URLSearchParams(window.location.search).get('payment') === 'complete' && !new URLSearchParams(window.location.search).get('order_id'));
+  const [session, setSession] = useState(() => {
+    const stored = loadSession();
+    return stored?.mode === 'guest' ? stored : null;
+  });
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
 
   useEffect(() => {
-    saveData(data);
-  }, [data]);
+    let active = true;
+    let hydratedUserId: string | null = null;
+
+    const hydrateUser = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> }) => {
+      if (hydratedUserId === user.id) return;
+      hydratedUserId = user.id;
+      setAuthReady(false);
+      setCloudReady(false);
+      setUserId(user.id);
+      setAccess({ kind: 'checking' });
+      setSession({
+        mode: 'google',
+        name: String(user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'दुकानदार'),
+        email: user.email,
+      });
+      try {
+        const cloudData = await loadCloudData(user.id);
+        if (active) {
+          setData(cloudData ?? loadData(user.id));
+          setCloudReady(true);
+        }
+      } catch {
+        if (active) {
+          setData(loadData(user.id));
+          setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
+          window.setTimeout(() => setToast(null), 4000);
+        }
+      }
+
+      try {
+        const [{ data: trial, error: trialError }, { data: subscription, error: subscriptionError }] = await Promise.all([
+          supabase.from('user_trials').select('started_at,ends_at').eq('user_id', user.id).maybeSingle(),
+          supabase.from('user_subscriptions').select('plan,status,current_period_start,current_period_end').eq('user_id', user.id).maybeSingle(),
+        ]);
+        if (trialError || subscriptionError) throw new Error('प्लान की स्थिति लोड नहीं हो सकी।');
+        const now = Date.now();
+        if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now) {
+          setAccess({ kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan });
+        } else if (trial && new Date(trial.ends_at).getTime() > now) {
+          setAccess({ kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at });
+        } else {
+          setAccess({ kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at });
+          setShowPricing(true);
+        }
+      } catch {
+        setAccess({ kind: 'expired' });
+        setShowPricing(true);
+        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
+        window.setTimeout(() => setToast(null), 4000);
+      }
+      if (active) setAuthReady(true);
+    };
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
+      if (authSession?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
+        void hydrateUser(authSession.user);
+      } else if (event === 'SIGNED_OUT') {
+        hydratedUserId = null;
+        setUserId(null);
+        setAccess({ kind: 'checking' });
+        setCloudReady(false);
+        setSession(null);
+        saveSession(null);
+        setData(loadData());
+        setAuthReady(true);
+      } else if (event === 'INITIAL_SESSION' && !authSession) {
+        setAuthReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authReady) return;
+    saveData(data, userId);
+    if (!userId || !cloudReady) return;
+
+    const timer = window.setTimeout(() => {
+      void saveCloudData(userId, data).catch(() => {
+        setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
+        window.setTimeout(() => setToast(null), 4000);
+      });
+    }, 450);
+
+    return () => window.clearTimeout(timer);
+  }, [data, userId, authReady, cloudReady]);
+
+
+  useEffect(() => {
+    if (!userId || !cloudReady) return;
+
+    const channel = supabase
+      .channel(`udhar-setu-data-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'user_app_data', filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const remote = (payload.new as { data?: AppData }).data;
+          if (remote) {
+            setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId, cloudReady]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
   }, []);
+
+  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
+    if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
+      setAccess({ kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end });
+      setShowPricing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
+    const remaining = new Date(access.endsAt).getTime() - Date.now();
+    const timer = window.setTimeout(() => {
+      setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
+      setShowPricing(true);
+    }, Math.max(0, remaining));
+    return () => window.clearTimeout(timer);
+  }, [userId, access.kind, access.endsAt]);
 
   const showToast = useCallback((message: string, undo?: () => void) => {
     setToast({ message, undo });
@@ -122,7 +259,27 @@ export default function App() {
         )}
       </header>
 
+      {userId && access.kind !== 'checking' && (
+        <div className="max-w-lg mx-auto px-4 pt-2">
+          <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
+            <div className="min-w-0">
+              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
+              <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
+            </div>
+            <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
+          </div>
+        </div>
+      )}
+
       <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
+        {!userId || access.kind === 'checking' || access.kind === 'expired' ? (
+          <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
+            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : 'आपका Free Trial समाप्त हो गया'}</h2>
+            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
+          </div>
+        ) : (
+          <>
         {view === 'active' && (
           <>
             <QuickEntry data={data} onCommit={commit} />
@@ -148,7 +305,9 @@ export default function App() {
           />
         )}
         {view === 'pricing' && <PricingInline onStart={() => setShowPricing(true)} />}
-        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { saveSession(null); setSession(null); showToast('साइन आउट हो गया'); }} />}
+        {view === 'account' && <AccountView session={session} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
+          </>
+        )}
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
@@ -185,13 +344,40 @@ export default function App() {
 
       <SignInModal
         open={showSignIn}
-        guestMode={session?.mode === 'guest'}
         onClose={() => setShowSignIn(false)}
-        onGoogle={() => { const s = { mode: 'google' as const, name: 'डेमो दुकानदार', email: 'demo@udharsetu.app' }; setSession(s); saveSession(s); setShowSignIn(false); showToast('Google साइन-इन हो गया (डेमो)'); }}
-        onSkip={() => { const s = { mode: 'guest' as const, name: 'Testing Mode' }; setSession(s); saveSession(s); setShowSignIn(false); setView('active'); showToast('Testing mode में आपका स्वागत है!'); }}
+        onGoogle={async () => {
+          try {
+            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+            if (error) showToast(`Google साइन-इन नहीं हुआ: ${error.message}`);
+            else setShowSignIn(false);
+          } catch {
+            showToast('Google साइन-इन के लिए इंटरनेट कनेक्शन जांचें।');
+          }
+        }}
       />
 
-      <PricingModal open={showPricing} onClose={() => setShowPricing(false)} data={data} onStart={() => { setShowPricing(false); setView('active'); }} />
+      {paymentOrderId && (
+        <PaymentResultPage
+          orderId={paymentOrderId}
+          userId={userId}
+          onRequireSignIn={() => setShowSignIn(true)}
+          onSubscriptionChange={syncSubscription}
+          onOpenPlans={() => {
+            setPaymentOrderId(null);
+            setShowPricing(access.kind !== 'paid');
+            window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+          }}
+        />
+      )}
+
+      <PricingModal
+        open={!paymentOrderId && (showPricing || Boolean(userId && access.kind === 'expired'))}
+        onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
+        data={data}
+        userId={userId}
+        onSubscriptionChange={syncSubscription}
+        onRequireSignIn={() => setShowSignIn(true)}
+      />
 
       {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
       {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
@@ -207,9 +393,10 @@ function PricingInline({ onStart }: { onStart: () => void }) {
       <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center">
         <Tag size={40} className="mx-auto text-blue-700 mb-2" />
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
-        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ महीना</span></p>
-        <p className="text-sm text-slate-500">या ₹3,000 / साल (2 महीने फ्री)</p>
-        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">अभी शुरू करें</button>
+        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ 30 दिन</span></p>
+        <p className="text-sm text-slate-500">या ₹3,000 / 365 दिन</p>
+        <p className="text-xs text-amber-700 font-semibold mt-2">Cashfree से सुरक्षित भुगतान · मैन्युअल नवीनीकरण</p>
+        <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">प्लान देखें</button>
       </div>
     </div>
   );

@@ -1,0 +1,38 @@
+name: Verify Udhar Setu
+
+on:
+  push:
+    branches: [main, feat/production-supabase-auth-sync]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-create-order/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-webhook/index.ts
+          deno check --no-lock --node-modules-dir=auto supabase/functions/cashfree-verify-order/index.ts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

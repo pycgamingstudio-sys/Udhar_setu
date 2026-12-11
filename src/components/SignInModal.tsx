@@ -4,28 +4,25 @@ import { X } from 'lucide-react';
 interface Props {
   open: boolean;
   onClose: () => void;
-  onGoogle: () => void;
-  onSkip: () => void;
-  guestMode: boolean;
+  onGoogle: () => Promise<void>;
 }
 
-export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode }: Props) {
+export default function SignInModal({ open, onClose, onGoogle }: Props) {
   const [loading, setLoading] = useState(false);
 
   if (!open) return null;
 
-  const handleGoogle = () => {
+  const handleGoogle = async () => {
     setLoading(true);
-    // Google OAuth wiring point: replace with Supabase/Firebase/OAuth provider call.
-    // For now, treat as demo sign-in so the flow stays testable.
-    setTimeout(() => {
+    try {
+      await onGoogle();
+    } finally {
       setLoading(false);
-      onGoogle();
-    }, 700);
+    }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
       <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
@@ -50,16 +47,11 @@ export default function SignInModal({ open, onClose, onGoogle, onSkip, guestMode
             {loading ? 'साइन इन हो रहा है…' : 'Continue with Google'}
           </button>
 
-          <button
-            onClick={onSkip}
-            className="w-full rounded-2xl py-3.5 font-semibold bg-blue-700 text-white hover:bg-blue-800 active:scale-[0.98] transition"
-          >
-            {guestMode ? 'ऐप में वापस जाएं' : 'Skip / सीधे ऐप में जाएं (Testing Mode)'}
-          </button>
+          <p className="text-center text-sm text-slate-600">साइन इन के बाद 3 दिन का Free Trial शुरू होगा।</p>
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
-          Testing mode में डेटा सिर्फ इस फोन पर सेव होता है।
+          आपका उधार डेटा आपके Google अकाउंट से सुरक्षित रूप से जुड़ा रहेगा।
         </p>
       </div>
     </div>
