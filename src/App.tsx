@@ -360,7 +360,6 @@ export default function App() {
         data={data}
         userId={userId}
         onRequireSignIn={() => setShowSignIn(true)}
-        onStart={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') { setShowPricing(false); setView('active'); } }}
       />
 
       {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
@@ -377,8 +376,8 @@ function PricingInline({ onStart }: { onStart: () => void }) {
       <div className="bg-white rounded-3xl border border-slate-200 p-6 text-center">
         <Tag size={40} className="mx-auto text-blue-700 mb-2" />
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
-        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ महीना</span></p>
-        <p className="text-sm text-slate-500">या ₹3,000 / साल (2 महीने फ्री)</p>
+        <p className="text-3xl font-extrabold text-blue-700 mt-2">₹300 <span className="text-base font-medium text-slate-500">/ 30 दिन</span></p>
+        <p className="text-sm text-slate-500">या ₹3,000 / 365 दिन</p>
         <p className="text-xs text-amber-700 font-semibold mt-2">Cashfree से सुरक्षित भुगतान · मैन्युअल नवीनीकरण</p>
         <button onClick={onStart} className="mt-4 w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">प्लान देखें</button>
       </div>
