@@ -11,7 +11,7 @@ interface BaseProps {
   onCommit: (data: AppData, message: string) => void;
 }
 
-export function CancelModal({ entry, data, onClose, onCommit }: BaseProps) {
+export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: BaseProps & { onCancelled: () => void }) {
   const [text, setText] = useState('');
   const ok = text.trim().toUpperCase() === 'YES';
   return (
@@ -33,7 +33,7 @@ export function CancelModal({ entry, data, onClose, onCommit }: BaseProps) {
       <div className="flex gap-2">
         <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-slate-300 font-semibold text-slate-600">रद्द करें</button>
         <button
-          onClick={() => { onCommit(cancelEntry(data, entry.id), `${formatRupee(entry.amount)} कैंसिल हुआ`); onClose(); }}
+          onClick={() => { onCommit(cancelEntry({ ...data, entries: [...data.entries], customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), history: [...data.history] }, entry.id), `${formatRupee(entry.amount)} कैंसिल हुआ`); onClose(); onCancelled(); }}
           disabled={!ok}
           className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
         >
