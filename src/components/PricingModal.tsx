@@ -54,6 +54,8 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
   const [message, setMessage] = useState('');
   const [subscription, setSubscription] = useState<Subscription | null>(null);
 
+  useEffect(() => { setPhone(data.shopPhone ?? ''); }, [data.shopPhone, open]);
+
   const refreshSubscription = useCallback(async () => {
     if (!userId) return;
     const { data: row, error } = await supabase
@@ -80,9 +82,9 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
       setMessage('भुगतान शुरू करने से पहले Google से साइन इन करें।');
       return;
     }
-    const mobile = phone.replace(/\D/g, '');
+    const mobile = (data.shopPhone || phone).replace(/\D/g, '');
     if (!/^\d{10}$/.test(mobile)) {
-      setMessage('अपना 10 अंकों का मोबाइल नंबर डालें।');
+      setMessage('पहले प्रोफाइल में सही 10 अंकों का दुकान मोबाइल नंबर सेव करें।');
       return;
     }
 
@@ -90,7 +92,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     setMessage('');
     try {
       const { data: order, error } = await supabase.functions.invoke('cashfree-create-order', {
-        body: { plan: yearly ? 'yearly' : 'monthly', customer_phone: mobile },
+        body: { plan: yearly ? 'yearly' : 'monthly' },
       });
       if (error || !order?.payment_session_id) {
         throw new Error(order?.error || error?.message || 'Payment session नहीं बन पाया।');
@@ -165,15 +167,16 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
         </div>
 
         <div className="mt-4 space-y-2">
-          <label htmlFor="cashfree-phone" className="block text-sm font-semibold text-slate-700">भुगतान के लिए मोबाइल नंबर</label>
+          <label htmlFor="cashfree-phone" className="block text-sm font-semibold text-slate-700">प्रोफाइल में सेव मोबाइल नंबर</label>
           <input
             id="cashfree-phone"
             type="tel"
             inputMode="numeric"
             autoComplete="tel-national"
             maxLength={10}
-            value={phone}
+            value={data.shopPhone || phone}
             onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+            readOnly={Boolean(data.shopPhone)}
             placeholder="10 अंकों का मोबाइल नंबर"
             className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
           />
