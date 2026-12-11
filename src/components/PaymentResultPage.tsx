@@ -73,7 +73,7 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
         <p className="mt-4 text-xs text-slate-400 break-all">Order ID: {orderId}</p>
         <div className="mt-6 grid gap-2">
           {(result === 'pending' || result === 'error') && (
-            <button onClick={() => void verify()} disabled={result === 'checking'} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60">स्टेटस दोबारा जाँचें</button>
+            <button onClick={() => void verify()} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60">स्टेटस दोबारा जाँचें</button>
           )}
           {result === 'error' && !userId && (
             <button onClick={onRequireSignIn} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">Google से साइन इन करें</button>
