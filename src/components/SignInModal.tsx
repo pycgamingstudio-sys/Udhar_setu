@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+
 
 interface Props {
   open: boolean;
-  onClose: () => void;
   onGoogle: () => Promise<void>;
 }
 
-export default function SignInModal({ open, onClose, onGoogle }: Props) {
+export default function SignInModal({ open, onGoogle }: Props) {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
   const handleGoogle = async () => {
     setLoading(true);
+    setError(null);
     try {
       await onGoogle();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Google साइन-इन नहीं हो पाया। कृपया दोबारा कोशिश करें।');
     } finally {
       setLoading(false);
     }
@@ -32,9 +35,6 @@ export default function SignInModal({ open, onClose, onGoogle }: Props) {
               <p className="text-xs text-slate-500">दुकानदारों का उधार हिसाब</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label="बंद करें">
-            <X size={20} />
-          </button>
         </div>
 
         <div className="space-y-3 mt-6">
@@ -47,6 +47,7 @@ export default function SignInModal({ open, onClose, onGoogle }: Props) {
             {loading ? 'साइन इन हो रहा है…' : 'Continue with Google'}
           </button>
 
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <p className="text-center text-sm text-slate-600">साइन इन के बाद 3 दिन का Free Trial शुरू होगा।</p>
         </div>
 
