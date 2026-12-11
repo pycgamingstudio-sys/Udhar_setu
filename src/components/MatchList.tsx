@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { User, UserCheck, AlertTriangle, History, Phone } from 'lucide-react';
 import type { AppData, Customer } from '@/types';
-import { formatRupee, maskPhone, daysOld } from '@/lib/format';
+import { formatRupee, maskPhone } from '@/lib/format';
 import { customerActiveSummary } from '@/lib/store';
 
 interface Props {
