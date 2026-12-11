@@ -389,7 +389,7 @@ export default function App() {
           onSubscriptionChange={syncSubscription}
           onOpenPlans={() => {
             setPaymentOrderId(null);
-            setShowPricing(true);
+            setShowPricing(access.kind !== 'paid');
             window.history.replaceState({}, '', window.location.pathname + window.location.hash);
           }}
         />
