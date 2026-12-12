@@ -1,4 +1,4 @@
-import type { AppData, Customer, Entry, HistoryEntry } from '@/types';
+import type { AppData, Customer, Entry, HistoryEntry, PaymentRecord } from '@/types';
 import { cleanPhone, todayLocal } from '@/lib/format';
 
 const KEY = 'udhar-setu-data-v1';
@@ -14,6 +14,18 @@ export const defaultData = (): AppData => ({
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizePayments(value: unknown): PaymentRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Record<string, unknown> => isRecord(item) &&
+    typeof item.id === 'string' && typeof item.amount === 'number' &&
+    Number.isFinite(item.amount) && item.amount > 0 && typeof item.paidAt === 'string'
+  ).map((item) => ({
+    id: item.id as string,
+    amount: item.amount as number,
+    paidAt: item.paidAt as string,
+  }));
 }
 
 function normalizeHistory(value: unknown): HistoryEntry[] {
@@ -36,6 +48,7 @@ function normalizeHistory(value: unknown): HistoryEntry[] {
     settledAmount: item.settledAmount as number,
     daysTaken: item.daysTaken as number | null,
     kind: item.kind as HistoryEntry['kind'],
+    payments: normalizePayments(item.payments),
   }));
 }
 
@@ -58,6 +71,7 @@ export function normalizeAppData(value: unknown): AppData | null {
     date: item.date as string,
     createdAt: item.createdAt as string,
     reminderSentOn: (item.reminderSentOn as string | null | undefined) ?? null,
+    payments: normalizePayments(item.payments),
   }));
   const customers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.name === 'string' &&
@@ -131,6 +145,7 @@ export function addEntry(
     date,
     createdAt: now,
     reminderSentOn: null,
+    payments: (record.payments ?? []).map((payment) => ({ ...payment })),
   };
   next.entries.push(entry);
   return { data: next, entry };
@@ -139,12 +154,12 @@ export function addEntry(
 function cloneAppData(data: AppData): AppData {
   return {
     ...data,
-    entries: data.entries.map((entry) => ({ ...entry })),
+    entries: data.entries.map((entry) => ({ ...entry, payments: entry.payments?.map((payment) => ({ ...payment })) })),
     customers: data.customers.map((customer) => ({
       ...customer,
-      history: customer.history.map((record) => ({ ...record })),
+      history: customer.history.map((record) => ({ ...record, payments: record.payments?.map((payment) => ({ ...payment })) })),
     })),
-    history: data.history.map((record) => ({ ...record })),
+    history: data.history.map((record) => ({ ...record, payments: record.payments?.map((payment) => ({ ...payment })) })),
   };
 }
 
@@ -171,21 +186,26 @@ export function settleEntry(data: AppData, entryId: string, paidAmount: number):
   if (paidAmount === entry.amount) {
     next.entries.splice(idx, 1);
     const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
+    const previousPayments = entry.payments ?? [];
+    const originalAmount = Math.round((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
     const rec: HistoryEntry = {
       id: uid(),
       entryId: entry.id,
-      amount: entry.amount,
+      amount: originalAmount,
       note: entry.note,
       takenDate: entry.date,
       settledDate: new Date().toISOString(),
-      settledAmount: entry.amount,
+      settledAmount: originalAmount,
       daysTaken: days,
       kind: 'settled',
+      payments: previousPayments.map((payment) => ({ ...payment })),
     };
     next.history.unshift(rec);
     const customer = next.customers.find((item) => item.id === entry.customerId);
-    if (customer) customer.history.unshift({ ...rec });
+    if (customer) customer.history.unshift({ ...rec, payments: rec.payments?.map((payment) => ({ ...payment })) });
   } else {
+    const payment: PaymentRecord = { id: uid(), amount: paidAmount, paidAt: new Date().toISOString() };
+    entry.payments = [...(entry.payments ?? []), payment];
     entry.amount = Math.round((entry.amount - paidAmount) * 100) / 100;
     entry.reminderSentOn = null;
   }
@@ -207,6 +227,7 @@ export function mergeEntries(data: AppData, entryIds: string[]): AppData {
   const keep = selectedCopies.reduce((oldest, entry) => entry.date <= oldest.date ? entry : oldest);
   const otherNotes = selectedCopies.filter((entry) => entry.id !== keep.id).map((entry) => entry.note.trim()).filter(Boolean);
   keep.amount = total;
+  keep.payments = selectedCopies.flatMap((entry) => entry.payments ?? []).map((payment) => ({ ...payment }));
   keep.note = [keep.note.trim(), ...otherNotes].filter(Boolean).join(' | ').slice(0, 200);
   next.entries = next.entries.filter((entry) => !selectedIds.has(entry.id) || entry.id === keep.id);
   return next;
@@ -219,16 +240,19 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
   const entry = next.entries[idx];
   next.entries.splice(idx, 1);
   const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
+  const previousPayments = entry.payments ?? [];
+  const originalAmount = Math.round((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
   const rec: HistoryEntry = {
     id: uid(),
     entryId: entry.id,
-    amount: entry.amount,
+    amount: originalAmount,
     note: entry.note,
     takenDate: entry.date,
     settledDate: new Date().toISOString(),
-    settledAmount: entry.amount,
+    settledAmount: originalAmount,
     daysTaken: days,
     kind: 'settled',
+    payments: previousPayments.map((payment) => ({ ...payment })),
   };
   next.history.unshift(rec);
   const customer = next.customers.find((item) => item.id === entry.customerId);
@@ -267,7 +291,7 @@ export function reopenEntry(data: AppData, historyId: string): AppData {
     customerId: customer.id,
     customerName: customer.name,
     phone: customer.phone,
-    amount: record.amount,
+    amount: Math.max(0.01, Math.round((record.amount - (record.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100),
     note: record.note,
     date: record.takenDate,
     createdAt: new Date().toISOString(),
