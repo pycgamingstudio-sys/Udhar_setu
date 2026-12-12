@@ -47,7 +47,7 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
         )}
       </div>
 
-      <div className="flex gap-2 mt-3">
+      <div className="flex flex-wrap gap-2 mt-3">
         <button
           onClick={() => onWhatsApp(entry)}
           disabled={!entry.phone}
