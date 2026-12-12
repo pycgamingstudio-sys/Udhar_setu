@@ -286,12 +286,14 @@ export function reopenEntry(data: AppData, historyId: string): AppData {
     };
     next.customers.push(customer);
   }
+  const remainingAmount = Math.round((record.amount - (record.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
+  if (!Number.isFinite(remainingAmount) || remainingAmount <= 0) return data;
   const entry: Entry = {
     id: uid(),
     customerId: customer.id,
     customerName: customer.name,
     phone: customer.phone,
-    amount: Math.max(0.01, Math.round((record.amount - (record.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100),
+    amount: remainingAmount,
     note: record.note,
     date: record.takenDate,
     createdAt: new Date().toISOString(),
