@@ -15,6 +15,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
   const fileRef = useRef<HTMLInputElement>(null);
   const [confirmClear, setConfirmClear] = useState(0);
   const [importMsg, setImportMsg] = useState('');
+  const [pendingRestore, setPendingRestore] = useState<AppData | null>(null);
 
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -40,16 +41,23 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
           setImportMsg('यह फाइल सही Udhar Setu बैकअप नहीं है।');
           return;
         }
-        if (onCommit(parsed, 'बैकअप रीस्टोर हो गया') === false) {
-          setImportMsg('बैकअप सेव नहीं हुआ। डिवाइस की स्टोरेज खाली करें और फिर कोशिश करें।');
-          return;
-        }
-        setImportMsg('');
+        setPendingRestore(parsed);
+        setImportMsg('बैकअप जाँच लिया गया है। मौजूदा हिसाब बदलने से पहले नीचे पुष्टि करें।');
       } catch {
         setImportMsg('फाइल पढ़ने में दिक्कत — सही JSON बैकअप चुनें');
       }
     };
     reader.readAsText(file);
+  };
+
+  const confirmRestore = () => {
+    if (!pendingRestore) return;
+    if (onCommit(pendingRestore, 'बैकअप रीस्टोर हो गया') === false) {
+      setImportMsg('बैकअप सेव नहीं हुआ। डिवाइस की स्टोरेज खाली करें और फिर कोशिश करें।');
+      return;
+    }
+    setPendingRestore(null);
+    setImportMsg('बैकअप रीस्टोर हो गया।');
   };
 
   const handleClear = () => {
@@ -84,7 +92,17 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
           </button>
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importBackup(f); e.target.value = ''; }} />
         </div>
-        {importMsg && <p className="text-sm text-red-600 font-semibold mt-2">{importMsg}</p>}
+        {importMsg && <p role="status" className="text-sm text-slate-700 font-semibold mt-2">{importMsg}</p>}
+        {pendingRestore && (
+          <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+            <p className="text-sm font-bold text-amber-900">मौजूदा हिसाब बदल जाएगा</p>
+            <p className="mt-1 text-xs text-amber-800">पुष्टि करने पर इस डिवाइस का मौजूदा डेटा चुने गए बैकअप से बदल जाएगा। पहले जरूरत हो तो “बैकअप लें” से वर्तमान डेटा सुरक्षित कर लें।</p>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => { setPendingRestore(null); setImportMsg('रिस्टोर रद्द कर दिया गया।'); }} className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">रद्द करें</button>
+              <button onClick={confirmRestore} className="flex-1 rounded-xl bg-amber-700 px-3 py-2 text-sm font-bold text-white">हिसाब बदलकर रिस्टोर करें</button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
