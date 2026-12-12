@@ -44,18 +44,24 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
     (item.kind === 'settled' || item.kind === 'cancelled-deleted')
   );
   if (strict && valid.length !== value.length) return null;
-  return valid.map((item) => ({
-    id: item.id as string,
-    entryId: item.entryId as string,
-    amount: item.amount as number,
-    note: item.note as string,
-    takenDate: item.takenDate as string,
-    settledDate: item.settledDate as string | null,
-    settledAmount: item.settledAmount as number,
-    daysTaken: item.daysTaken as number | null,
-    kind: item.kind as HistoryEntry['kind'],
-    payments: normalizePayments(item.payments, strict) ?? [],
-  }));
+  const normalized: HistoryEntry[] = [];
+  for (const item of valid) {
+    const payments = normalizePayments(item.payments, strict);
+    if (payments === null) return null;
+    normalized.push({
+      id: item.id as string,
+      entryId: item.entryId as string,
+      amount: item.amount as number,
+      note: item.note as string,
+      takenDate: item.takenDate as string,
+      settledDate: item.settledDate as string | null,
+      settledAmount: item.settledAmount as number,
+      daysTaken: item.daysTaken as number | null,
+      kind: item.kind as HistoryEntry['kind'],
+      payments,
+    });
+  }
+  return normalized;
 }
 
 export function normalizeAppData(value: unknown, strict = true): AppData | null {
@@ -69,18 +75,23 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     (item.reminderSentOn === null || item.reminderSentOn === undefined || typeof item.reminderSentOn === 'string')
   );
   if (strict && validEntries.length !== value.entries.length) return null;
-  const entries = validEntries.map((item) => ({
-    id: item.id as string,
-    customerId: item.customerId as string,
-    customerName: item.customerName as string,
-    phone: item.phone as string,
-    amount: item.amount as number,
-    note: item.note as string,
-    date: item.date as string,
-    createdAt: item.createdAt as string,
-    reminderSentOn: (item.reminderSentOn as string | null | undefined) ?? null,
-    payments: normalizePayments(item.payments, strict) ?? [],
-  }));
+  const entries: Entry[] = [];
+  for (const item of validEntries) {
+    const payments = normalizePayments(item.payments, strict);
+    if (payments === null) return null;
+    entries.push({
+      id: item.id as string,
+      customerId: item.customerId as string,
+      customerName: item.customerName as string,
+      phone: item.phone as string,
+      amount: item.amount as number,
+      note: item.note as string,
+      date: item.date as string,
+      createdAt: item.createdAt as string,
+      reminderSentOn: (item.reminderSentOn as string | null | undefined) ?? null,
+      payments,
+    });
+  }
   const validCustomers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.name === 'string' &&
     typeof item.phone === 'string' && typeof item.createdAt === 'string'
