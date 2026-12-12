@@ -12,13 +12,78 @@ export const defaultData = (): AppData => ({
   history: [],
 });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeHistory(value: unknown): HistoryEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Record<string, unknown> => isRecord(item) &&
+    typeof item.id === 'string' && typeof item.entryId === 'string' &&
+    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
+    typeof item.note === 'string' && typeof item.takenDate === 'string' &&
+    (item.settledDate === null || typeof item.settledDate === 'string') &&
+    typeof item.settledAmount === 'number' && Number.isFinite(item.settledAmount) &&
+    (item.daysTaken === null || (typeof item.daysTaken === 'number' && Number.isFinite(item.daysTaken))) &&
+    (item.kind === 'settled' || item.kind === 'cancelled-deleted')
+  ).map((item) => ({
+    id: item.id as string,
+    entryId: item.entryId as string,
+    amount: item.amount as number,
+    note: item.note as string,
+    takenDate: item.takenDate as string,
+    settledDate: item.settledDate as string | null,
+    settledAmount: item.settledAmount as number,
+    daysTaken: item.daysTaken as number | null,
+    kind: item.kind as HistoryEntry['kind'],
+  }));
+}
+
+export function normalizeAppData(value: unknown): AppData | null {
+  if (!isRecord(value) || !Array.isArray(value.entries) || !Array.isArray(value.customers)) return null;
+  const entries = value.entries.filter((item): item is Record<string, unknown> => isRecord(item) &&
+    typeof item.id === 'string' && typeof item.customerId === 'string' &&
+    typeof item.customerName === 'string' && typeof item.phone === 'string' &&
+    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
+    typeof item.note === 'string' && typeof item.date === 'string' &&
+    typeof item.createdAt === 'string' &&
+    (item.reminderSentOn === null || item.reminderSentOn === undefined || typeof item.reminderSentOn === 'string')
+  ).map((item) => ({
+    id: item.id as string,
+    customerId: item.customerId as string,
+    customerName: item.customerName as string,
+    phone: item.phone as string,
+    amount: item.amount as number,
+    note: item.note as string,
+    date: item.date as string,
+    createdAt: item.createdAt as string,
+    reminderSentOn: (item.reminderSentOn as string | null | undefined) ?? null,
+  }));
+  const customers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
+    typeof item.id === 'string' && typeof item.name === 'string' &&
+    typeof item.phone === 'string' && typeof item.createdAt === 'string'
+  ).map((item) => ({
+    id: item.id as string,
+    name: item.name as string,
+    phone: item.phone as string,
+    createdAt: item.createdAt as string,
+    history: normalizeHistory(item.history),
+  }));
+  return {
+    version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1,
+    shopName: typeof value.shopName === 'string' ? value.shopName : 'मेरी दुकान',
+    shopPhone: typeof value.shopPhone === 'string' ? value.shopPhone : '',
+    entries,
+    customers,
+    history: normalizeHistory(value.history),
+  };
+}
+
 export function loadData(userId?: string | null): AppData {
   try {
     const raw = localStorage.getItem(dataKey(userId));
     if (!raw) return defaultData();
-    const parsed = JSON.parse(raw) as AppData;
-    if (!parsed || !Array.isArray(parsed.entries) || !Array.isArray(parsed.customers)) return defaultData();
-    return { ...defaultData(), ...parsed };
+    return normalizeAppData(JSON.parse(raw)) ?? defaultData();
   } catch {
     return defaultData();
   }
@@ -88,7 +153,7 @@ function hasMaxTwoDecimals(value: number): boolean {
 }
 
 function isValidLedgerDate(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
