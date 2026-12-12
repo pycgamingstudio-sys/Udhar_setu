@@ -18,8 +18,21 @@ revoke all on function public.start_udhar_setu_trial() from public, anon, authen
 -- The access helper only reads the caller's own rows, so it does not need elevated privileges.
 alter function public.udhar_setu_has_access() security invoker;
 
-do $
+alter table public.cashfree_orders
+  add column if not exists environment text not null default 'sandbox';
+
+do $$
 begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.cashfree_orders'::regclass
+      and conname = 'cashfree_orders_environment_check'
+  ) then
+    alter table public.cashfree_orders
+      add constraint cashfree_orders_environment_check
+      check (environment in ('sandbox', 'production'));
+  end if;
+
   if not exists (
     select 1 from pg_constraint
     where conrelid = 'public.cashfree_orders'::regclass
@@ -63,6 +76,7 @@ begin
       add constraint user_subscriptions_valid_period_check
       check (current_period_end > current_period_start);
   end if;
+
   if not exists (
     select 1 from pg_constraint
     where conrelid = 'public.user_trials'::regclass
@@ -73,4 +87,4 @@ begin
       check (ends_at > started_at);
   end if;
 end
-$;
+$$;
