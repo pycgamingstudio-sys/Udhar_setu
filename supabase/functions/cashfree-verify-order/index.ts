@@ -68,11 +68,12 @@ Deno.serve(async (req: Request) => {
 
     const { data: storedOrder, error: orderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, user_id, status, amount, currency")
+      .select("order_id, user_id, status, amount, currency, environment")
       .eq("order_id", orderId)
       .eq("user_id", authData.user.id)
       .maybeSingle();
     if (orderError || !storedOrder) return json({ error: "Order not found." }, 404, origin);
+    if (storedOrder.environment !== environment) return json({ error: "This order belongs to a different Cashfree environment. Contact support before retrying." }, 409, origin);
     if (storedOrder.status === "PAID") return json({ status: "paid" }, 200, origin);
 
     const apiBase = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
