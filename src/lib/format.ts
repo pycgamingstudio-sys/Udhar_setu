@@ -43,7 +43,7 @@ export function ageLabel(days: number): string {
 }
 
 export function isRed(days: number): boolean {
-  return days > 4;
+  return days >= 4;
 }
 
 export function formatDateDisplay(dateStr: string): string {
