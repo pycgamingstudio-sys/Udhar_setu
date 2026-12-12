@@ -49,7 +49,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     if (busy) return;
     const amt = parseAmountInput(amount);
     if (!name.trim()) { setError('ग्राहक का नाम लिखें'); return; }
-    if (amt == null || amt <= 0) { setError('सही रकम लिखें (0 या माइनस नहीं)'); return; }
+    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) { setError('सही रकम लिखें (0 या माइनस नहीं, अधिकतम 2 दशमलव)'); return; }
     if (amt >= 100000) { setError('इतनी बड़ी रकम? फिर से जांचें'); return; }
 
     setBusy(true);
