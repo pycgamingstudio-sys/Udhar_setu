@@ -137,9 +137,13 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
   const weekly = data.history.filter((h) => {
     if (!h.settledDate) return false;
     const d = new Date(h.settledDate);
-    return Date.now() - d.getTime() < 7 * 86400000;
+    const age = Date.now() - d.getTime();
+    return age >= 0 && age < 7 * 86400000;
   });
-  const weeklyNew = data.entries.filter((e) => Date.now() - new Date(e.createdAt).getTime() < 7 * 86400000).length;
+  const weeklyNew = data.entries.filter((entry) => {
+    const age = Date.now() - new Date(entry.createdAt).getTime();
+    return age >= 0 && age < 7 * 86400000;
+  }).length;
 
   return (
     <div className="space-y-4">
