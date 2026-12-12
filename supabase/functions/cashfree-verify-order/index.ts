@@ -37,6 +37,14 @@ Deno.serve(async (req: Request) => {
 
     if (!["sandbox", "production"].includes(environment)) return json({ error: "Invalid payment environment configuration." }, 500, origin);
 
+    const baseUrl = new URL(appBaseUrl);
+    if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost") {
+      return json({ error: "APP_BASE_URL must use HTTPS." }, 500, origin);
+    }
+    if (origin !== "*" && origin !== baseUrl.origin && !/^http:\/\/localhost(:\d+)?$/.test(origin)) {
+      return json({ error: "Origin not allowed." }, 403, origin);
+    }
+
     const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return json({ error: "Sign in required." }, 401, origin);
     const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
