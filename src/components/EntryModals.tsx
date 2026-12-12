@@ -59,7 +59,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
 
   const save = () => {
     const amt = parseAmountInput(amount);
-    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) {
+    if (amt == null || amt <= 0 || (amt !== entry.amount && Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001)) {
       setError('रकम सही लिखें (0 से अधिक और अधिकतम 2 दशमलव)।');
       return;
     }
@@ -95,7 +95,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
   const [amount, setAmount] = useState('');
   const amt = parseAmountInput(amount) ?? 0;
   const remaining = entry.amount - amt;
-  const valid = Number.isFinite(amt) && amt > 0 && amt <= entry.amount && Math.abs(Math.round(amt * 100) - amt * 100) < 0.000001;
+  const valid = Number.isFinite(amt) && amt > 0 && amt <= entry.amount && (amt === entry.amount || Math.abs(Math.round(amt * 100) - amt * 100) < 0.000001);
 
   return (
     <ModalShell title="पैसा जमा हुआ" onClose={onClose}>
