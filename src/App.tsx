@@ -9,6 +9,7 @@ import QuickEntry from '@/components/QuickEntry';
 import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
 import SignInModal from '@/components/SignInModal';
+import LandingPage from '@/components/LandingPage';
 import PricingModal from '@/components/PricingModal';
 import PaymentResultPage from '@/components/PaymentResultPage';
 import { CancelModal, EditModal, PartialModal, MergeModal } from '@/components/EntryModals';
@@ -163,7 +164,7 @@ export default function App() {
       if (authSession?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
         void hydrateUser(authSession.user);
       } else if (event === 'SIGNED_OUT') {
-        setShowSignIn(true);
+        setShowSignIn(false);
         authGeneration += 1;
         hydratedUserId = null;
         setUserId(null);
@@ -174,7 +175,7 @@ export default function App() {
         setAuthReady(true);
       } else if (event === 'INITIAL_SESSION' && !authSession) {
         authGeneration += 1;
-        setShowSignIn(true);
+        setShowSignIn(false);
         setAuthReady(true);
       }
     });
@@ -328,7 +329,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-blue-50/60 text-slate-900" style={{ fontFamily: "'Inter', 'Noto Sans Devanagari', system-ui, sans-serif" }}>
-      <header className="sticky top-0 z-40 bg-blue-700 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      {userId && <header className="sticky top-0 z-40 bg-blue-700 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <button onClick={() => setView('active')} className="flex items-center gap-2">
             <img src="/android-chrome-192x192.png" alt="Udhar Setu" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5" />
@@ -355,7 +356,7 @@ export default function App() {
             🔴 {redCount} उधार 4+ दिन पुराने — रिमाइंडर भेजें
           </button>
         )}
-      </header>
+      </header>}
 
       {userId && access.kind !== 'checking' && access.kind !== 'unavailable' && (
         <div className="max-w-lg mx-auto px-4 pt-2">
@@ -369,8 +370,8 @@ export default function App() {
         </div>
       )}
 
-      <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
-        {!userId || access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
+      <main className={userId ? "max-w-lg mx-auto px-4 pt-4 pb-24" : "w-full"}>
+        {!userId ? <LandingPage onGetStarted={() => setShowSignIn(true)} onViewPlans={() => setShowPricing(true)} /> : access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
             <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
             <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
@@ -425,7 +426,7 @@ export default function App() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {userId && <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="max-w-lg mx-auto grid grid-cols-4">
           {navItems.map((n) => {
             const active = view === n.id;
@@ -441,7 +442,7 @@ export default function App() {
             );
           })}
         </div>
-      </nav>
+      </nav>}
 
       {toast && (
         <div className="fixed bottom-20 left-0 right-0 z-50 px-4 pointer-events-none">
