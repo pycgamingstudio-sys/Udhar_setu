@@ -31,7 +31,12 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 mt-1">
+      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+        {Boolean(entry.payments?.length) && (
+          <span className="text-[10px] text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 font-semibold">
+            पहले जमा {formatRupee(entry.payments!.reduce((sum, payment) => sum + payment.amount, 0))}
+          </span>
+        )}
         {entry.reminderSentOn && (
           <span className="text-[10px] text-green-700 bg-green-100 rounded-full px-2 py-0.5 flex items-center gap-1 font-semibold">
             <CheckCheck size={11} /> रिमाइंडर खोला
