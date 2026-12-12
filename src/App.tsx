@@ -34,8 +34,9 @@ function readCachedAccess(userId: string): AccessState | null {
     const raw = localStorage.getItem(accessCacheKey(userId));
     if (!raw) return null;
     const cached = JSON.parse(raw) as AccessState;
-    if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind) ||
-        !cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
+    if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind)) return null;
+    if (cached.kind === 'expired') return cached;
+    if (!cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
     if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly') return null;
     if (new Date(cached.endsAt).getTime() <= Date.now()) {
       return { kind: 'expired', startedAt: cached.startedAt, endsAt: cached.endsAt };
