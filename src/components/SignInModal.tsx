@@ -25,8 +25,8 @@ export default function SignInModal({ open, onGoogle }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true">
+      <div className="bg-white w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-2xl bg-blue-700 flex items-center justify-center text-white text-xl font-bold">₹</div>
