@@ -31,8 +31,13 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
     }
     setResult('checking');
     setMessage('Cashfree से भुगतान की पुष्टि की जा रही है…');
+    let timeoutId: number | undefined;
     try {
-      const { data, error } = await supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } });
+      const verification = supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } });
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => reject(new Error('Payment verification timed out')), 20000);
+      });
+      const { data, error } = await Promise.race([verification, timeout]);
       if (error) {
         setResult('error');
         setMessage('अभी Cashfree से पुष्टि नहीं मिल सकी। कुछ देर बाद दोबारा जाँचें; भुगतान दोबारा न करें।');
@@ -63,7 +68,9 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
       }
     } catch {
       setResult('error');
-      setMessage('सर्वर से जवाब नहीं मिला। इंटरनेट जाँचकर स्टेटस दोबारा जाँचें; भुगतान दोबारा न करें।');
+      setMessage('सर्वर से जवाब नहीं मिला या जाँच में अधिक समय लगा। इंटरनेट जाँचकर स्टेटस दोबारा जाँचें; भुगतान दोबारा न करें।');
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
     }
   }, [orderId, userId, onSubscriptionChange]);
 
@@ -73,8 +80,8 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
   const tone = result === 'paid' ? 'text-green-700 bg-green-50 border-green-200' : result === 'failed' ? 'text-red-700 bg-red-50 border-red-200' : 'text-amber-800 bg-amber-50 border-amber-200';
 
   return (
-    <main className="fixed inset-0 z-[100] min-h-screen bg-blue-50/60 px-4 py-10 flex items-center justify-center">
-      <section className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 text-center shadow-sm">
+    <main className="fixed inset-0 z-[100] h-[100dvh] overflow-y-auto overscroll-contain bg-blue-50/60 px-4 py-6">
+      <section className="mx-auto my-2 w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 text-center shadow-sm">
         <div className={`mx-auto mb-4 h-16 w-16 rounded-full border flex items-center justify-center ${tone}`}>
           <Icon size={32} className={result === 'checking' ? 'animate-pulse' : ''} />
         </div>
