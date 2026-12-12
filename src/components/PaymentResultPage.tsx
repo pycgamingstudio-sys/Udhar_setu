@@ -51,9 +51,11 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
       onSubscriptionChange(subscription as Subscription);
       setResult('paid');
       setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
-    } else if (data?.status === 'failed') {
+    } else if (data?.status === 'failed' || data?.status === 'cancelled') {
       setResult('failed');
-      setMessage('भुगतान पूरा नहीं हुआ। कोई नया प्लान सक्रिय नहीं किया गया। आप दोबारा कोशिश कर सकते हैं।');
+      setMessage(data.status === 'cancelled'
+        ? 'भुगतान रद्द हो गया। कोई नया प्लान सक्रिय नहीं किया गया। आप चाहें तो दोबारा कोशिश कर सकते हैं।'
+        : 'भुगतान पूरा नहीं हुआ। कोई नया प्लान सक्रिय नहीं किया गया। आप दोबारा कोशिश कर सकते हैं।');
     } else {
       setResult('pending');
       setMessage('भुगतान की पुष्टि अभी लंबित है। भुगतान दोबारा न करें; कुछ देर बाद स्टेटस जाँचें।');
