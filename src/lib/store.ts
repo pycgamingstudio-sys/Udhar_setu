@@ -16,21 +16,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizePayments(value: unknown): PaymentRecord[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is Record<string, unknown> => isRecord(item) &&
+function normalizePayments(value: unknown, strict: boolean): PaymentRecord[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return strict ? null : [];
+  const valid = value.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.amount === 'number' &&
     Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) && typeof item.paidAt === 'string'
-  ).map((item) => ({
+  );
+  if (strict && valid.length !== value.length) return null;
+  return valid.map((item) => ({
     id: item.id as string,
     amount: item.amount as number,
     paidAt: item.paidAt as string,
   }));
 }
 
-function normalizeHistory(value: unknown): HistoryEntry[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is Record<string, unknown> => isRecord(item) &&
+function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | null {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return strict ? null : [];
+  const valid = value.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.entryId === 'string' &&
     typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
     typeof item.note === 'string' && typeof item.takenDate === 'string' &&
@@ -38,7 +42,9 @@ function normalizeHistory(value: unknown): HistoryEntry[] {
     typeof item.settledAmount === 'number' && Number.isFinite(item.settledAmount) &&
     (item.daysTaken === null || (typeof item.daysTaken === 'number' && Number.isFinite(item.daysTaken))) &&
     (item.kind === 'settled' || item.kind === 'cancelled-deleted')
-  ).map((item) => ({
+  );
+  if (strict && valid.length !== value.length) return null;
+  return valid.map((item) => ({
     id: item.id as string,
     entryId: item.entryId as string,
     amount: item.amount as number,
@@ -48,20 +54,22 @@ function normalizeHistory(value: unknown): HistoryEntry[] {
     settledAmount: item.settledAmount as number,
     daysTaken: item.daysTaken as number | null,
     kind: item.kind as HistoryEntry['kind'],
-    payments: normalizePayments(item.payments),
+    payments: normalizePayments(item.payments, strict) ?? [],
   }));
 }
 
-export function normalizeAppData(value: unknown): AppData | null {
+export function normalizeAppData(value: unknown, strict = true): AppData | null {
   if (!isRecord(value) || !Array.isArray(value.entries) || !Array.isArray(value.customers)) return null;
-  const entries = value.entries.filter((item): item is Record<string, unknown> => isRecord(item) &&
+  const validEntries = value.entries.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.customerId === 'string' &&
     typeof item.customerName === 'string' && typeof item.phone === 'string' &&
     typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
     typeof item.note === 'string' && typeof item.date === 'string' &&
     typeof item.createdAt === 'string' &&
     (item.reminderSentOn === null || item.reminderSentOn === undefined || typeof item.reminderSentOn === 'string')
-  ).map((item) => ({
+  );
+  if (strict && validEntries.length !== value.entries.length) return null;
+  const entries = validEntries.map((item) => ({
     id: item.id as string,
     customerId: item.customerId as string,
     customerName: item.customerName as string,
@@ -71,25 +79,34 @@ export function normalizeAppData(value: unknown): AppData | null {
     date: item.date as string,
     createdAt: item.createdAt as string,
     reminderSentOn: (item.reminderSentOn as string | null | undefined) ?? null,
-    payments: normalizePayments(item.payments),
+    payments: normalizePayments(item.payments, strict) ?? [],
   }));
-  const customers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
+  const validCustomers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.name === 'string' &&
     typeof item.phone === 'string' && typeof item.createdAt === 'string'
-  ).map((item) => ({
+  );
+  if (strict && validCustomers.length !== value.customers.length) return null;
+  const customers: Customer[] = [];
+  for (const item of validCustomers) {
+    const history = normalizeHistory(item.history, strict);
+    if (history === null) return null;
+    customers.push({
     id: item.id as string,
     name: item.name as string,
     phone: item.phone as string,
     createdAt: item.createdAt as string,
-    history: normalizeHistory(item.history),
-  }));
+    history,
+    });
+  }
+  const history = normalizeHistory(value.history, strict);
+  if (history === null) return null;
   return {
     version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1,
     shopName: typeof value.shopName === 'string' ? value.shopName : 'मेरी दुकान',
     shopPhone: typeof value.shopPhone === 'string' ? value.shopPhone : '',
     entries,
     customers,
-    history: normalizeHistory(value.history),
+    history,
   };
 }
 
@@ -97,7 +114,7 @@ export function loadData(userId?: string | null): AppData {
   try {
     const raw = localStorage.getItem(dataKey(userId));
     if (!raw) return defaultData();
-    return normalizeAppData(JSON.parse(raw)) ?? defaultData();
+    return normalizeAppData(JSON.parse(raw), false) ?? defaultData();
   } catch {
     return defaultData();
   }
