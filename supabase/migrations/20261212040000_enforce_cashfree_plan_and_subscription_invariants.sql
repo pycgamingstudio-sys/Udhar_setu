@@ -43,5 +43,14 @@ begin
       add constraint user_subscriptions_valid_period_check
       check (current_period_end > current_period_start);
   end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.user_trials'::regclass
+      and conname = 'user_trials_valid_period_check'
+  ) then
+    alter table public.user_trials
+      add constraint user_trials_valid_period_check
+      check (ends_at > started_at);
+  end if;
 end
-$$;
+$;
