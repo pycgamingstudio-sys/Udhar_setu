@@ -481,7 +481,7 @@ export default function App() {
       )}
 
       <PricingModal
-        open={!paymentOrderId && (showPricing || Boolean(userId && access.kind === 'expired'))}
+        open={!paymentOrderId && showPricing}
         initialPlan={pricingPlan}
         onClose={() => setShowPricing(false)}
         data={data}
