@@ -69,6 +69,28 @@ Deno.serve(async (req: Request) => {
     const phone = String(profileRow.data?.shopPhone ?? "").replace(/\D/g, "");
     if (!/^[6-9]\d{9}$/.test(phone)) return json({ error: "A valid Indian mobile number is required in your profile." }, 400, origin);
 
+    const reusableAfter = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: reusableOrder, error: reusableOrderError } = await admin
+      .from("cashfree_orders")
+      .select("order_id, payment_session_id, created_at")
+      .eq("user_id", authData.user.id)
+      .eq("plan", plan)
+      .eq("status", "PENDING")
+      .not("payment_session_id", "is", null)
+      .gte("created_at", reusableAfter)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (reusableOrderError) throw new Error("Could not check for an existing payment session.");
+    if (reusableOrder?.payment_session_id) {
+      return json({
+        order_id: reusableOrder.order_id,
+        payment_session_id: reusableOrder.payment_session_id,
+        environment,
+        reused: true,
+      }, 200, origin);
+    }
+
     const amount = plan === "monthly" ? 300 : 3000;
     const orderId = `udhar_${crypto.randomUUID().replaceAll("-", "")}`;
     const webhookUrl = `https://${PROJECT_REF}.supabase.co/functions/v1/cashfree-webhook`;
