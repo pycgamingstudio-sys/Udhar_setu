@@ -6,9 +6,18 @@ export interface Customer {
   createdAt: string;
 }
 
+export interface PaymentRecord {
+  id: string;
+  amount: number;
+  paidAt: string;
+}
+
 export interface HistoryEntry {
   id: string;
-  entryId: string; // current active entry id if this record is the live one
+  entryId: string;
+  customerId?: string;
+  customerName?: string;
+  phone?: string; // current active entry id if this record is the live one
   amount: number;
   note: string;
   takenDate: string; // yyyy-mm-dd (may be backdated)
@@ -16,6 +25,7 @@ export interface HistoryEntry {
   settledAmount: number;
   daysTaken: number | null;
   kind: 'settled' | 'cancelled-deleted';
+  payments?: PaymentRecord[]; // earlier partial payments; final settlement is settledAmount minus this total
 }
 
 export interface Entry {
@@ -27,7 +37,8 @@ export interface Entry {
   note: string;
   date: string; // yyyy-mm-dd taken (may be backdated)
   createdAt: string;
-  reminderSentOn: string | null; // yyyy-mm-dd of last WhatsApp reminder
+  reminderSentOn: string | null; // date the WhatsApp reminder was opened
+  payments?: PaymentRecord[]; // partial payments already collected against this active entry
 }
 
 export interface AppData {

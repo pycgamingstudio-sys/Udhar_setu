@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X, Store, Phone } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
 import { cleanPhone } from '@/lib/format';
-import { loadData, saveData, reopenEntry } from '@/lib/store';
+import { loadData, saveData, reopenEntry, normalizeAppData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
@@ -20,10 +20,46 @@ interface Toast {
   undo?: () => void;
 }
 
+type AccessState = {
+  kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable';
+  startedAt?: string;
+  endsAt?: string;
+  plan?: 'monthly' | 'yearly';
+};
+
+const accessCacheKey = (userId: string) => `udhar-setu-access-v1:${userId}`;
+
+function readCachedAccess(userId: string): AccessState | null {
+  try {
+    const raw = localStorage.getItem(accessCacheKey(userId));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as AccessState;
+    if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind)) return null;
+    if (cached.kind === 'expired') return cached;
+    if (!cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
+    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly') return null;
+    if (new Date(cached.endsAt).getTime() <= Date.now()) {
+      return { kind: 'expired', startedAt: cached.startedAt, endsAt: cached.endsAt };
+    }
+    return cached;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAccess(userId: string, access: AccessState): void {
+  if (!['trial', 'paid', 'expired'].includes(access.kind)) return;
+  try {
+    localStorage.setItem(accessCacheKey(userId), JSON.stringify(access));
+  } catch {
+    // The verified server-side access check remains authoritative if storage is unavailable.
+  }
+}
+
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [userId, setUserId] = useState<string | null>(null);
-  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
+  const [access, setAccess] = useState<AccessState>({ kind: 'checking' });
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
@@ -43,10 +79,12 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let hydratedUserId: string | null = null;
+    let authGeneration = 0;
 
     const hydrateUser = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> }) => {
       if (hydratedUserId === user.id) return;
       hydratedUserId = user.id;
+      const generation = ++authGeneration;
       setAuthReady(false);
       setCloudReady(false);
       setUserId(user.id);
@@ -58,7 +96,7 @@ export default function App() {
       });
       try {
         const cloudData = await loadCloudData(user.id);
-        if (active) {
+        if (active && generation === authGeneration) {
           const loaded = cloudData ?? loadData(user.id);
           setData({ ...loaded, shopPhone: loaded.shopPhone ?? '' });
           setProfileName(loaded.shopName === 'मेरी दुकान' ? '' : loaded.shopName);
@@ -66,7 +104,7 @@ export default function App() {
           setCloudReady(true);
         }
       } catch {
-        if (active) {
+        if (active && generation === authGeneration) {
           const local = loadData(user.id);
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
           setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
@@ -75,6 +113,8 @@ export default function App() {
           window.setTimeout(() => setToast(null), 4000);
         }
       }
+ 
+      if (!active || generation !== authGeneration) return;
 
       try {
         const [{ data: trial, error: trialError }, { data: subscription, error: subscriptionError }] = await Promise.all([
@@ -82,22 +122,29 @@ export default function App() {
           supabase.from('user_subscriptions').select('plan,status,current_period_start,current_period_end').eq('user_id', user.id).maybeSingle(),
         ]);
         if (trialError || subscriptionError) throw new Error('प्लान की स्थिति लोड नहीं हो सकी।');
+        if (!active || generation !== authGeneration) return;
         const now = Date.now();
-        if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now) {
-          setAccess({ kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan });
-        } else if (trial && new Date(trial.ends_at).getTime() > now) {
-          setAccess({ kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at });
-        } else {
-          setAccess({ kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at });
-          setShowPricing(true);
-        }
+        const verifiedAccess: AccessState = subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now
+          ? { kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan }
+          : trial && new Date(trial.ends_at).getTime() > now
+            ? { kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at }
+            : { kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at };
+        setAccess(verifiedAccess);
+        writeCachedAccess(user.id, verifiedAccess);
+        if (verifiedAccess.kind === 'expired') setShowPricing(true);
       } catch {
-        setAccess({ kind: 'expired' });
-        setShowPricing(true);
-        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
+        if (!active || generation !== authGeneration) return;
+        const cachedAccess = readCachedAccess(user.id);
+        if (cachedAccess && cachedAccess.kind !== 'expired') {
+          setAccess(cachedAccess);
+          setToast({ message: 'इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।' });
+        } else {
+          setAccess({ kind: 'unavailable' });
+          setToast({ message: 'प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।' });
+        }
         window.setTimeout(() => setToast(null), 4000);
       }
-      if (active) setAuthReady(true);
+      if (active && generation === authGeneration) setAuthReady(true);
     };
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
@@ -105,6 +152,7 @@ export default function App() {
         void hydrateUser(authSession.user);
       } else if (event === 'SIGNED_OUT') {
         setShowSignIn(true);
+        authGeneration += 1;
         hydratedUserId = null;
         setUserId(null);
         setAccess({ kind: 'checking' });
@@ -113,6 +161,7 @@ export default function App() {
         setData(loadData());
         setAuthReady(true);
       } else if (event === 'INITIAL_SESSION' && !authSession) {
+        authGeneration += 1;
         setShowSignIn(true);
         setAuthReady(true);
       }
@@ -135,17 +184,25 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    saveData(data, userId);
+    if (!saveData(data, userId)) {
+      setToast({ message: 'इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।' });
+      window.setTimeout(() => setToast(null), 4000);
+    }
     if (!userId || !cloudReady) return;
 
-    const timer = window.setTimeout(() => {
+    const syncCloud = () => {
       void saveCloudData(userId, data).catch(() => {
         setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
         window.setTimeout(() => setToast(null), 4000);
       });
-    }, 450);
+    };
+    const timer = window.setTimeout(syncCloud, 450);
+    window.addEventListener('online', syncCloud);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', syncCloud);
+    };
   }, [data, userId, authReady, cloudReady]);
 
 
@@ -158,8 +215,14 @@ export default function App() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_app_data', filter: `user_id=eq.${userId}` },
         (payload) => {
-          const remote = (payload.new as { data?: AppData }).data;
-          if (remote) {
+          const remoteRaw = (payload.new as { data?: unknown }).data;
+          if (remoteRaw) {
+            const remote = normalizeAppData(remoteRaw);
+            if (!remote) {
+              setToast({ message: 'क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।' });
+              window.setTimeout(() => setToast(null), 4000);
+              return;
+            }
             setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
           }
         }
@@ -177,10 +240,12 @@ export default function App() {
 
   const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
     if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
-      setAccess({ kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end });
+      const verifiedAccess: AccessState = { kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end };
+      setAccess(verifiedAccess);
+      if (userId) writeCachedAccess(userId, verifiedAccess);
       setShowPricing(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
@@ -197,42 +262,50 @@ export default function App() {
     setTimeout(() => setToast(null), undo ? 6000 : 3000);
   }, []);
 
-  const commit = useCallback((next: AppData, message: string) => {
-    saveData(next, userId);
+  const commit = useCallback((next: AppData, message: string): boolean => {
+    if (!saveData(next, userId)) {
+      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      return false;
+    }
     setData({ ...next });
     showToast(message);
-  }, [showToast]);
+    return true;
+  }, [showToast, userId]);
 
   const handleWhatsApp = (entry: Entry) => {
-    if (!entry.phone || entry.phone.length !== 10) {
+    const phone = cleanPhone(entry.phone);
+    if (!phone) {
       showToast('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)');
       return;
     }
-    const sent = openWhatsApp(entry, data.shopName);
-    if (sent) {
-      const next = { ...data };
-      const target = next.entries.find((e) => e.id === entry.id);
-      if (target) {
-        const today = new Date();
-        target.reminderSentOn = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        setData(next);
-      }
-      showToast('WhatsApp खुल रहा है — मैसेज भेजें');
+    if (!openWhatsApp({ ...entry, phone }, data.shopName)) {
+      showToast('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।');
+      return;
     }
+    const today = todayLocal();
+    setData((current) => ({
+      ...current,
+      entries: current.entries.map((item) => item.id === entry.id ? { ...item, reminderSentOn: today } : item),
+    }));
+    showToast('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।');
   };
 
   const handleCall = (entry: Entry) => {
-    if (!entry.phone) { showToast('फोन नंबर सही नहीं है'); return; }
-    window.location.href = `tel:+91${entry.phone}`;
+    const phone = cleanPhone(entry.phone);
+    if (!phone) { showToast('फोन नंबर सही नहीं है'); return; }
+    window.location.href = `tel:+91${phone}`;
   };
 
   const handleReopen = (historyId: string) => {
     if (pendingReopen) return;
     setPendingReopen(historyId);
-    const next = reopenEntry({ ...data, customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), entries: [...data.entries], history: [...data.history] }, historyId);
+    const next = reopenEntry(data, historyId);
     setPendingReopen(null);
-    setData(next);
-    showToast('एंट्री दोबारा चालू उधार में खोली गई');
+    if (next === data) {
+      showToast('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।');
+      return;
+    }
+    commit(next, 'एंट्री दोबारा चालू उधार में खोली गई');
   };
 
   const navItems: Array<{ id: View; label: string; icon: typeof Wallet }> = [
@@ -246,7 +319,7 @@ export default function App() {
     const [y, m, d] = e.date.split('-').map(Number);
     const taken = new Date(y, m - 1, d);
     const now = new Date();
-    return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) > 4;
+    return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) >= 4;
   }).length, [data.entries, todayKey]);
 
   return (
@@ -280,7 +353,7 @@ export default function App() {
         )}
       </header>
 
-      {userId && access.kind !== 'checking' && (
+      {userId && access.kind !== 'checking' && access.kind !== 'unavailable' && (
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
@@ -293,11 +366,11 @@ export default function App() {
       )}
 
       <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
-        {!userId || access.kind === 'checking' || access.kind === 'expired' ? (
+        {!userId || access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : 'आपका Free Trial समाप्त हो गया'}</h2>
-            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
-            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
+            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
+            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
           </div>
         ) : !data.shopName.trim() || data.shopName === 'मेरी दुकान' || cleanPhone(data.shopPhone).length !== 10 ? (
           <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">

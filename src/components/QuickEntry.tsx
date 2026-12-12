@@ -8,7 +8,7 @@ import MatchList, { HistoryBanner } from '@/components/MatchList';
 interface Props {
   data: AppData;
   todayKey: string;
-  onCommit: (data: AppData, message: string) => void;
+  onCommit: (data: AppData, message: string) => boolean | void;
 }
 
 export default function QuickEntry({ data, todayKey, onCommit }: Props) {
@@ -49,13 +49,26 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     if (busy) return;
     const amt = parseAmountInput(amount);
     if (!name.trim()) { setError('ग्राहक का नाम लिखें'); return; }
-    if (amt == null || amt <= 0) { setError('सही रकम लिखें (0 या माइनस नहीं)'); return; }
+    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) { setError('सही रकम लिखें (0 या माइनस नहीं, अधिकतम 2 दशमलव)'); return; }
     if (amt >= 100000) { setError('इतनी बड़ी रकम? फिर से जांचें'); return; }
 
     setBusy(true);
     setError('');
     // Fresh data ref in case list changed
-    const result = addEntry({ ...data, entries: [...data.entries], customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), history: [...data.history] }, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
+    let result: ReturnType<typeof addEntry>;
+    try {
+      result = addEntry(data, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'एंट्री सेव नहीं हो सकी।');
+      setBusy(false);
+      return;
+    }
+    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
+    if (onCommit(result.data, label) === false) {
+      setError('एंट्री सेव नहीं हुई। जगह खाली करके दोबारा कोशिश करें।');
+      setBusy(false);
+      return;
+    }
     setName('');
     setAmount('');
     setPhone('');
@@ -63,8 +76,6 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     setSelected(null);
     setBackdated(false);
     setDate(todayLocal());
-    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
-    onCommit(result.data, label);
     setTimeout(() => setBusy(false), 400);
   };
 
@@ -89,11 +100,12 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
         <div>
           <input
             value={name}
-            onChange={(e) => { setName(e.target.value); setError(''); }}
+            onChange={(e) => { const value = e.target.value; setName(value); if (selected && value.trim().toLocaleLowerCase() !== selected.name.toLocaleLowerCase()) setSelected(null); setError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); amountRef.current?.focus(); } }}
             placeholder="ग्राहक का नाम (आवाज़ से टाइप भी कर सकते हैं)"
             className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
             autoComplete="off"
+            maxLength={80}
             inputMode="text"
           />
           {showMatches && matches.length > 0 && <MatchList matches={matches} data={data} onPick={pickCustomer} />}
@@ -117,7 +129,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
         <input
           ref={phoneRef}
           value={phone}
-          onChange={(e) => { setPhone(e.target.value); setError(''); }}
+          onChange={(e) => { const value = e.target.value; setPhone(value); if (selected && cleanPhone(value) !== selected.phone) setSelected(null); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); noteRef.current?.focus(); } }}
           placeholder="मोबाइल नंबर (optional — न हो तो छोड़ दें)"
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"

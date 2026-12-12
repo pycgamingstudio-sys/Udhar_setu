@@ -20,6 +20,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "*";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (Number(req.headers.get("content-length") ?? 0) > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -56,8 +57,17 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
     if (authError || !authData.user) return json({ error: "Your session is invalid. Please sign in again." }, 401, origin);
 
-    const body = await req.json();
-    const plan = body?.plan;
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400, origin);
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid JSON body." }, 400, origin);
+    }
+    const plan = body.plan;
     if (plan !== "monthly" && plan !== "yearly") return json({ error: "Choose a valid plan." }, 400, origin);
 
     const { data: profileRow, error: profileError } = await admin
@@ -67,7 +77,30 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (profileError || !profileRow) return json({ error: "Save your shop profile before purchasing a plan." }, 400, origin);
     const phone = String(profileRow.data?.shopPhone ?? "").replace(/\D/g, "");
-    if (!/^\d{10}$/.test(phone)) return json({ error: "A valid shop mobile number is required in your profile." }, 400, origin);
+    if (!/^[6-9]\d{9}$/.test(phone)) return json({ error: "A valid Indian mobile number is required in your profile." }, 400, origin);
+
+    const reusableAfter = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: reusableOrder, error: reusableOrderError } = await admin
+      .from("cashfree_orders")
+      .select("order_id, payment_session_id, created_at, environment")
+      .eq("user_id", authData.user.id)
+      .eq("plan", plan)
+      .eq("environment", environment)
+      .eq("status", "PENDING")
+      .not("payment_session_id", "is", null)
+      .gte("created_at", reusableAfter)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (reusableOrderError) throw new Error("Could not check for an existing payment session.");
+    if (reusableOrder?.payment_session_id) {
+      return json({
+        order_id: reusableOrder.order_id,
+        payment_session_id: reusableOrder.payment_session_id,
+        environment,
+        reused: true,
+      }, 200, origin);
+    }
 
     const amount = plan === "monthly" ? 300 : 3000;
     const orderId = `udhar_${crypto.randomUUID().replaceAll("-", "")}`;
@@ -80,6 +113,7 @@ Deno.serve(async (req: Request) => {
       plan,
       amount,
       currency: "INR",
+      environment,
       status: "CREATED",
     });
     if (insertError) throw new Error("Could not create payment record.");
@@ -119,12 +153,16 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Cashfree could not create the payment session. Check the payment credentials and try again." }, 502, origin);
     }
 
-    await admin.from("cashfree_orders").update({
+    const { error: saveSessionError } = await admin.from("cashfree_orders").update({
       status: "PENDING",
       cf_order_status: result.order_status ?? "ACTIVE",
       payment_session_id: result.payment_session_id,
       updated_at: new Date().toISOString(),
     }).eq("order_id", orderId);
+    if (saveSessionError) {
+      console.error("cashfree-create-order could not persist payment session", saveSessionError.message);
+      return json({ error: "Payment session was created but could not be saved. Please retry safely." }, 500, origin);
+    }
 
     return json({
       order_id: orderId,

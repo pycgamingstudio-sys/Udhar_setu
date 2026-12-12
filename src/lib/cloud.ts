@@ -1,5 +1,6 @@
 import type { AppData } from '@/types';
 import { supabase } from '@/lib/supabase';
+import { normalizeAppData } from '@/lib/store';
 
 export async function loadCloudData(userId: string): Promise<AppData | null> {
   const { data, error } = await supabase
@@ -9,16 +10,26 @@ export async function loadCloudData(userId: string): Promise<AppData | null> {
     .maybeSingle();
 
   if (error) throw error;
-  return (data?.data as AppData | undefined) ?? null;
+  if (!data?.data) return null;
+  const normalized = normalizeAppData(data.data);
+  if (!normalized) throw new Error('Cloud ledger data is invalid. Local data was preserved.');
+  return normalized;
 }
 
-export async function saveCloudData(userId: string, appData: AppData): Promise<void> {
-  const { error } = await supabase
-    .from('user_app_data')
-    .upsert(
-      { user_id: userId, data: appData, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' }
-    );
+const saveQueues = new Map<string, Promise<void>>();
 
-  if (error) throw error;
+export function saveCloudData(userId: string, appData: AppData): Promise<void> {
+  const previous = saveQueues.get(userId) ?? Promise.resolve();
+  const pending = previous.catch(() => undefined).then(async () => {
+    const { error } = await supabase.rpc('save_udhar_setu_app_data', {
+      p_user_id: userId,
+      p_data: appData,
+    });
+
+    if (error) throw error;
+  });
+  saveQueues.set(userId, pending);
+  return pending.finally(() => {
+    if (saveQueues.get(userId) === pending) saveQueues.delete(userId);
+  });
 }

@@ -8,7 +8,7 @@ interface BaseProps {
   entry: Entry;
   data: AppData;
   onClose: () => void;
-  onCommit: (data: AppData, message: string) => void;
+  onCommit: (data: AppData, message: string) => boolean | void;
 }
 
 export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: BaseProps & { onCancelled: () => void }) {
@@ -33,7 +33,7 @@ export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: Bas
       <div className="flex gap-2">
         <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-slate-300 font-semibold text-slate-600">रद्द करें</button>
         <button
-          onClick={() => { onCommit(cancelEntry({ ...data, entries: [...data.entries], customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), history: [...data.history] }, entry.id), `${formatRupee(entry.amount)} कैंसिल हुआ`); onClose(); onCancelled(); }}
+          onClick={() => { if (onCommit(cancelEntry(data, entry.id), `${formatRupee(entry.amount)} कैंसिल हुआ`) === false) return; onClose(); onCancelled(); }}
           disabled={!ok}
           className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
         >
@@ -41,7 +41,7 @@ export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: Bas
         </button>
       </div>
       <button
-        onClick={() => { onCommit(deleteEntry(data, entry.id), `${formatRupee(entry.amount)} की गलत एंट्री हटाई गई`); onClose(); }}
+        onClick={() => { if (onCommit(deleteEntry(data, entry.id), `${formatRupee(entry.amount)} की गलत एंट्री हटाई गई`) === false) return; onClose(); }}
         className="w-full mt-3 text-sm text-slate-500 underline underline-offset-2"
       >
         यह गलती से बनी एंट्री है — पूरी डिलीट करें (हिस्ट्री में नहीं जाएगी)
@@ -55,14 +55,21 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
   const [phone, setPhone] = useState(entry.phone);
   const [note, setNote] = useState(entry.note);
   const [date, setDate] = useState(entry.date);
+  const [error, setError] = useState('');
 
   const save = () => {
     const amt = parseAmountInput(amount);
-    if (amt == null || amt <= 0) return;
-    let next = updateEntry(data, entry.id, { amount: amt, phone: cleanPhone(phone) || entry.phone, note: note.trim(), date });
+    if (amt == null || amt <= 0 || (amt !== entry.amount && Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001)) {
+      setError('रकम सही लिखें (0 से अधिक और अधिकतम 2 दशमलव)।');
+      return;
+    }
+    if (!date || date > todayLocal()) { setError('सही तारीख चुनें।'); return; }
+    if (phone.trim() && !cleanPhone(phone)) { setError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; }
+    let next = updateEntry(data, entry.id, { amount: amt, phone: cleanPhone(phone), note: note.trim(), date });
     const cust = data.customers.find((c) => c.id === entry.customerId);
-    if (cust && phone && cleanPhone(phone) !== cust.phone) next = updateCustomerPhone(next, entry.customerId, phone);
-    onCommit(next, 'एंट्री अपडेट हो गई');
+    if (cust && cleanPhone(phone) !== cust.phone) next = updateCustomerPhone(next, entry.customerId, phone);
+    if (next === data) { setError('एंट्री अपडेट नहीं हो सकी। दोबारा जाँचें।'); return; }
+    if (onCommit(next, 'एंट्री अपडेट हो गई') === false) { setError('डिवाइस में जगह नहीं है; एंट्री सेव नहीं हुई।'); return; }
     onClose();
   };
 
@@ -72,6 +79,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
         <LabeledInput label="रकम (₹)" value={amount} onChange={setAmount} inputMode="decimal" />
         <LabeledInput label="मोबाइल नंबर" value={phone} onChange={setPhone} inputMode="tel" placeholder="नया नंबर" />
         <LabeledInput label="नोट" value={note} onChange={setNote} />
+        {error && <p role="alert" className="text-sm text-red-600 font-semibold">{error}</p>}
         <div>
           <label className="text-xs font-semibold text-slate-500 block mb-1">तारीख (Backdated भी चुन सकते हैं)</label>
           <input type="date" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none" />
@@ -87,7 +95,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
   const [amount, setAmount] = useState('');
   const amt = parseAmountInput(amount) ?? 0;
   const remaining = entry.amount - amt;
-  const valid = amt > 0 && amt <= entry.amount;
+  const valid = Number.isFinite(amt) && amt > 0 && amt <= entry.amount && (amt === entry.amount || Math.abs(Math.round(amt * 100) - amt * 100) < 0.000001);
 
   return (
     <ModalShell title="पैसा जमा हुआ" onClose={onClose}>
@@ -115,7 +123,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
         </button>
       </div>
       <button
-        onClick={() => { onCommit(settleEntry(data, entry.id, amt), amt >= entry.amount ? `${formatRupee(entry.amount)} पूरा वसूल!` : `${formatRupee(amt)} जमा, ${formatRupee(remaining)} बाकी`); onClose(); }}
+        onClick={() => { if (onCommit(settleEntry(data, entry.id, amt), amt >= entry.amount ? `${formatRupee(entry.amount)} पूरा वसूल!` : `${formatRupee(amt)} जमा, ${formatRupee(remaining)} बाकी`) === false) return; onClose(); }}
         disabled={!valid}
         className="w-full mt-4 py-3.5 rounded-2xl bg-emerald-600 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
       >
@@ -150,7 +158,7 @@ export function MergeModal({ entry, data, onClose, onCommit }: BaseProps) {
       </div>
       <p className="text-sm font-bold text-slate-800 mt-3">कुल: {formatRupee(total)}</p>
       <button
-        onClick={() => { onCommit(mergeEntries(data, selectedIds), `${selectedIds.length} एंट्री जोड़कर ${formatRupee(total)} बनी`); onClose(); }}
+        onClick={() => { if (onCommit(mergeEntries(data, selectedIds), `${selectedIds.length} एंट्री जोड़कर ${formatRupee(total)} बनी`) === false) return; onClose(); }}
         disabled={selectedIds.length < 2}
         className="w-full mt-4 py-3.5 rounded-2xl bg-blue-700 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
       >

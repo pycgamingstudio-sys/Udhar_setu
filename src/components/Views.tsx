@@ -134,12 +134,24 @@ export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdi
 }
 
 export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (historyId: string) => void }) {
-  const weekly = data.history.filter((h) => {
-    if (!h.settledDate) return false;
-    const d = new Date(h.settledDate);
-    return Date.now() - d.getTime() < 7 * 86400000;
-  });
-  const weeklyNew = data.entries.filter((e) => Date.now() - new Date(e.createdAt).getTime() < 7 * 86400000).length;
+  const weeklySettled = data.history.filter((h) => {
+    if (h.kind === 'cancelled-deleted' || !h.settledDate) return false;
+    const age = Date.now() - new Date(h.settledDate).getTime();
+    return age >= 0 && age < 7 * 86400000;
+  }).length;
+  const allPartialPayments = [
+    ...data.entries.flatMap((entry) => entry.payments ?? []),
+    ...data.history.flatMap((record) => record.payments ?? []),
+  ];
+  const weeklyPartial = allPartialPayments.filter((payment) => {
+    const age = Date.now() - new Date(payment.paidAt).getTime();
+    return age >= 0 && age < 7 * 86400000;
+  }).length;
+  const weeklyPaidCount = weeklySettled + weeklyPartial;
+  const weeklyNew = data.entries.filter((entry) => {
+    const age = Date.now() - new Date(entry.createdAt).getTime();
+    return age >= 0 && age < 7 * 86400000;
+  }).length;
 
   return (
     <div className="space-y-4">
@@ -149,8 +161,8 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
           <p className="text-2xl font-extrabold text-blue-700">{weeklyNew}</p>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs text-slate-500 flex items-center gap-1"><CheckCheck size={12} /> इस हफ्ते चुकाए / कैंसिल</p>
-          <p className="text-2xl font-extrabold text-green-700">{weekly.length}</p>
+          <p className="text-xs text-slate-500 flex items-center gap-1"><CheckCheck size={12} /> इस हफ्ते जमा / कैंसिल</p>
+          <p className="text-2xl font-extrabold text-green-700">{weeklyPaidCount}</p>
         </div>
       </div>
 
@@ -168,10 +180,15 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
               <div key={h.id} className="bg-white border border-slate-200 rounded-2xl p-4">
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-slate-900 truncate">{cust?.name ?? '—'}</p>
+                    <p className="font-bold text-slate-900 truncate">{cust?.name ?? h.customerName ?? '—'}</p>
                     <p className="text-xs text-slate-500">
                       {h.amount ? `${formatRupee(h.amount)} का उधार` : 'एंट्री'} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
                     </p>
+                    {h.payments?.length ? (
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        पहले जमा: {formatRupee(h.payments.reduce((sum, payment) => sum + payment.amount, 0))} · {h.payments.length} आंशिक भुगतान
+                      </p>
+                    ) : null}
                     {h.note && <p className="text-xs text-slate-400 mt-0.5">{h.note}</p>}
                   </div>
                   <div className="text-right shrink-0">

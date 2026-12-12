@@ -36,6 +36,7 @@ async function verifySignature(rawBody: string, timestamp: string, signature: st
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (Number(req.headers.get("content-length") ?? 0) > 1024 * 1024) return json({ error: "Webhook body is too large." }, 413);
 
   try {
     const secret = Deno.env.get("CASHFREE_CLIENT_SECRET");
@@ -52,13 +53,27 @@ Deno.serve(async (req: Request) => {
     }
 
     const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 1024 * 1024) return json({ error: "Webhook body is too large." }, 413);
     const timestamp = req.headers.get("x-webhook-timestamp") ?? "";
     const signature = req.headers.get("x-webhook-signature") ?? "";
     if (!timestamp || !signature || !(await verifySignature(rawBody, timestamp, signature, secret))) {
       return json({ error: "Invalid webhook signature." }, 401);
     }
 
-    const event = JSON.parse(rawBody);
+    let event: {
+      type?: unknown;
+      data?: {
+        order?: { order_id?: unknown };
+        payment?: { payment_status?: unknown; cf_payment_id?: unknown };
+      };
+    };
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid webhook body." }, 400);
+      event = parsed as typeof event;
+    } catch {
+      return json({ error: "Invalid webhook JSON." }, 400);
+    }
     const eventType = String(event?.type ?? "");
     const orderId = String(event?.data?.order?.order_id ?? "");
     const payment = event?.data?.payment ?? {};
@@ -68,11 +83,12 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: storedOrder, error: orderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, amount, currency, status")
+      .select("order_id, amount, currency, status, environment")
       .eq("order_id", orderId)
       .maybeSingle();
 
     if (orderError || !storedOrder) return json({ error: "Unknown order." }, 404);
+    if (storedOrder.environment !== environment) return json({ error: "Cashfree environment does not match the stored order." }, 409);
     if (storedOrder.status === "PAID") return json({ received: true, status: "already_processed" });
 
     if (eventType === "PAYMENT_SUCCESS_WEBHOOK" && paymentStatus === "SUCCESS") {
@@ -102,10 +118,13 @@ Deno.serve(async (req: Request) => {
       return json({ received: true, status: "paid" });
     }
 
-    if (eventType.includes("FAILED") || paymentStatus === "FAILED" || paymentStatus === "USER_DROPPED") {
-      await admin.from("cashfree_orders").update({
-        status: "FAILED", cf_order_status: paymentStatus || eventType, updated_at: new Date().toISOString(),
+    if (eventType.includes("FAILED") || ["FAILED", "USER_DROPPED", "CANCELLED"].includes(paymentStatus)) {
+      const { error: updateError } = await admin.from("cashfree_orders").update({
+        status: paymentStatus === "CANCELLED" ? "CANCELLED" : "FAILED",
+        cf_order_status: paymentStatus || eventType,
+        updated_at: new Date().toISOString(),
       }).eq("order_id", orderId).neq("status", "PAID");
+      if (updateError) throw new Error("Could not save failed payment status.");
     }
 
     return json({ received: true, status: paymentStatus || eventType || "ignored" });

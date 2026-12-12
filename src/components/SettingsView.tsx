@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
 import { Download, Upload, Database, Trash2, Smartphone, Store } from 'lucide-react';
 import type { AppData } from '@/types';
-import { defaultData } from '@/lib/store';
+import { defaultData, normalizeAppData } from '@/lib/store';
+import { todayLocal } from '@/lib/format';
 
 interface Props {
   data: AppData;
-  onCommit: (data: AppData, message: string) => void;
+  onCommit: (data: AppData, message: string) => boolean | void;
   shopName: string;
   onShopName: (name: string) => void;
 }
@@ -20,21 +21,29 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `udhar-setu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `udhar-setu-backup-${todayLocal()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const importBackup = (file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      setImportMsg('बैकअप फाइल 20 MB से छोटी होनी चाहिए।');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setImportMsg('फाइल पढ़ने में दिक्कत — दोबारा कोशिश करें।');
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as AppData;
-        if (!parsed || !Array.isArray(parsed.entries) || !Array.isArray(parsed.customers)) {
-          setImportMsg('यह फाइल सही बैकअप नहीं लगती');
+        const parsed = normalizeAppData(JSON.parse(String(reader.result)));
+        if (!parsed) {
+          setImportMsg('यह फाइल सही Udhar Setu बैकअप नहीं है।');
           return;
         }
-        onCommit({ ...defaultData(), ...parsed }, 'बैकअप रीस्टोर हो गया');
+        if (onCommit(parsed, 'बैकअप रीस्टोर हो गया') === false) {
+          setImportMsg('बैकअप सेव नहीं हुआ। डिवाइस की स्टोरेज खाली करें और फिर कोशिश करें।');
+          return;
+        }
         setImportMsg('');
       } catch {
         setImportMsg('फाइल पढ़ने में दिक्कत — सही JSON बैकअप चुनें');
@@ -57,6 +66,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
           value={shopName}
           onChange={(e) => onShopName(e.target.value)}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none"
+          maxLength={60}
           placeholder="मेरी दुकान"
         />
         <p className="text-xs text-slate-500 mt-1">WhatsApp रिमाइंडर मैसेज में यही नाम जाएगा।</p>
@@ -64,7 +74,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
         <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-1"><Database size={18} className="text-blue-700" /> बैकअप और रिस्टोर</h3>
-        <p className="text-xs text-slate-500 mb-3">डेटा इस फोन में सेव रहता है (ऑफलाइन भी चलता है)। JSON फाइल में बैकअप लेकर रखें।</p>
+        <p className="text-xs text-slate-500 mb-3">डेटा इस फोन में ऑफलाइन उपयोग के लिए सेव रहता है। Google से साइन इन होने पर यह Supabase क्लाउड में भी सिंक होता है (इंटरनेट और सफल सिंक आवश्यक)। JSON बैकअप अलग से डाउनलोड करके सुरक्षित रखें।</p>
         <div className="flex gap-2">
           <button onClick={exportBackup} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-blue-700 text-white font-bold text-sm active:scale-[0.98] transition">
             <Download size={16} /> बैकअप लें

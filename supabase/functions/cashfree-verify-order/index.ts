@@ -19,6 +19,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "*";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (Number(req.headers.get("content-length") ?? 0) > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -34,24 +35,45 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Payment is not configured yet." }, 503, origin);
     }
 
+    if (!["sandbox", "production"].includes(environment)) return json({ error: "Invalid payment environment configuration." }, 500, origin);
+
+    const baseUrl = new URL(appBaseUrl);
+    if (baseUrl.protocol !== "https:" && baseUrl.hostname !== "localhost") {
+      return json({ error: "APP_BASE_URL must use HTTPS." }, 500, origin);
+    }
+    if (origin !== "*" && origin !== baseUrl.origin && !/^http:\/\/localhost(:\d+)?$/.test(origin)) {
+      return json({ error: "Origin not allowed." }, 403, origin);
+    }
+
     const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return json({ error: "Sign in required." }, 401, origin);
     const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return json({ error: "Invalid session." }, 401, origin);
 
-    const { order_id: orderId } = await req.json();
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400, origin);
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid JSON body." }, 400, origin);
+    }
+    const orderId = body.order_id;
     if (typeof orderId !== "string" || !/^udhar_[a-f0-9-]{32,36}$/i.test(orderId)) {
       return json({ error: "Invalid order ID." }, 400, origin);
     }
 
     const { data: storedOrder, error: orderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, user_id, status, amount, currency")
+      .select("order_id, user_id, status, amount, currency, environment")
       .eq("order_id", orderId)
       .eq("user_id", authData.user.id)
       .maybeSingle();
     if (orderError || !storedOrder) return json({ error: "Order not found." }, 404, origin);
+    if (storedOrder.environment !== environment) return json({ error: "This order belongs to a different Cashfree environment. Contact support before retrying." }, 409, origin);
     if (storedOrder.status === "PAID") return json({ status: "paid" }, 200, origin);
 
     const apiBase = environment === "production" ? "https://api.cashfree.com/pg" : "https://sandbox.cashfree.com/pg";
@@ -83,16 +105,18 @@ Deno.serve(async (req: Request) => {
       if (completeError) throw new Error("Could not activate subscription.");
       return json({ status: "paid" }, 200, origin);
     }
-    const failed = Array.isArray(payments) && payments.some((p) =>
-      ["FAILED", "USER_DROPPED", "CANCELLED"].includes(String(p.payment_status))
-    );
-    if (failed || ["EXPIRED", "TERMINATED"].includes(String(order.order_status))) {
-      await admin.from("cashfree_orders").update({
-        status: "FAILED",
-        cf_order_status: String(order.order_status ?? "FAILED"),
+    const paymentStatuses = Array.isArray(payments) ? payments.map((payment) => String(payment.payment_status)) : [];
+    const cancelled = paymentStatuses.includes("CANCELLED") || ["TERMINATED"].includes(String(order.order_status));
+    const failed = paymentStatuses.some((status) => ["FAILED", "USER_DROPPED"].includes(status)) ||
+      ["EXPIRED"].includes(String(order.order_status));
+    if (cancelled || failed) {
+      const { error: updateError } = await admin.from("cashfree_orders").update({
+        status: cancelled ? "CANCELLED" : "FAILED",
+        cf_order_status: String(order.order_status ?? (cancelled ? "CANCELLED" : "FAILED")),
         updated_at: new Date().toISOString(),
       }).eq("order_id", orderId).neq("status", "PAID");
-      return json({ status: "failed" }, 200, origin);
+      if (updateError) throw new Error("Could not save failed payment status.");
+      return json({ status: cancelled ? "cancelled" : "failed" }, 200, origin);
     }
     return json({ status: "pending" }, 200, origin);
   } catch (error) {
