@@ -75,7 +75,7 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     typeof item.id === 'string' && item.id.length > 0 && typeof item.customerId === 'string' && item.customerId.length > 0 &&
     typeof item.customerName === 'string' && item.customerName.trim().length > 0 && item.customerName.length <= 80 &&
     typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone) &&
-    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) &&
+    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
     typeof item.note === 'string' && item.note.length <= 200 && typeof item.date === 'string' &&
     (!strict || (isValidLedgerDate(item.date) && item.date <= todayLocal())) &&
     typeof item.createdAt === 'string' && (!strict || Number.isFinite(Date.parse(item.createdAt))) &&
