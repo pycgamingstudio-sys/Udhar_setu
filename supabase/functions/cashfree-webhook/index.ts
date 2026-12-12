@@ -60,11 +60,17 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Invalid webhook signature." }, 401);
     }
 
-    let event: Record<string, unknown>;
+    let event: {
+      type?: unknown;
+      data?: {
+        order?: { order_id?: unknown };
+        payment?: { payment_status?: unknown; cf_payment_id?: unknown };
+      };
+    };
     try {
       const parsed = JSON.parse(rawBody);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid webhook body." }, 400);
-      event = parsed as Record<string, unknown>;
+      event = parsed as typeof event;
     } catch {
       return json({ error: "Invalid webhook JSON." }, 400);
     }
