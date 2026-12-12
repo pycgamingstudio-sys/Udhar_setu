@@ -36,6 +36,7 @@ async function verifySignature(rawBody: string, timestamp: string, signature: st
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (Number(req.headers.get("content-length") ?? 0) > 1024 * 1024) return json({ error: "Webhook body is too large." }, 413);
 
   try {
     const secret = Deno.env.get("CASHFREE_CLIENT_SECRET");
@@ -52,13 +53,21 @@ Deno.serve(async (req: Request) => {
     }
 
     const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 1024 * 1024) return json({ error: "Webhook body is too large." }, 413);
     const timestamp = req.headers.get("x-webhook-timestamp") ?? "";
     const signature = req.headers.get("x-webhook-signature") ?? "";
     if (!timestamp || !signature || !(await verifySignature(rawBody, timestamp, signature, secret))) {
       return json({ error: "Invalid webhook signature." }, 401);
     }
 
-    const event = JSON.parse(rawBody);
+    let event: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid webhook body." }, 400);
+      event = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid webhook JSON." }, 400);
+    }
     const eventType = String(event?.type ?? "");
     const orderId = String(event?.data?.order?.order_id ?? "");
     const payment = event?.data?.payment ?? {};
