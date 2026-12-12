@@ -20,7 +20,7 @@ function normalizePayments(value: unknown): PaymentRecord[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && typeof item.amount === 'number' &&
-    Number.isFinite(item.amount) && item.amount > 0 && typeof item.paidAt === 'string'
+    Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) && typeof item.paidAt === 'string'
   ).map((item) => ({
     id: item.id as string,
     amount: item.amount as number,
@@ -256,7 +256,7 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
   };
   next.history.unshift(rec);
   const customer = next.customers.find((item) => item.id === entry.customerId);
-  if (customer) customer.history.unshift({ ...rec });
+  if (customer) customer.history.unshift({ ...rec, payments: rec.payments?.map((payment) => ({ ...payment })) });
   return next;
 }
 
@@ -298,6 +298,7 @@ export function reopenEntry(data: AppData, historyId: string): AppData {
     date: record.takenDate,
     createdAt: new Date().toISOString(),
     reminderSentOn: null,
+    payments: (record.payments ?? []).map((payment) => ({ ...payment })),
   };
   next.entries.push(entry);
   return next;
