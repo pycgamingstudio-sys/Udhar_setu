@@ -105,6 +105,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
             placeholder="ग्राहक का नाम (आवाज़ से टाइप भी कर सकते हैं)"
             className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
             autoComplete="off"
+            maxLength={80}
             inputMode="text"
           />
           {showMatches && matches.length > 0 && <MatchList matches={matches} data={data} onPick={pickCustomer} />}
