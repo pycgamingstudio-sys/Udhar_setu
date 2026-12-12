@@ -405,6 +405,19 @@ export function updateCustomerPhone(data: AppData, customerId: string, phone: st
   const customer = next.customers.find((item) => item.id === customerId);
   if (!customer) return data;
   customer.phone = normalized;
+  const customerHistoryIds = new Set(customer.history.map((record) => record.id));
+  customer.history = customer.history.map((record) => ({
+    ...record,
+    customerId,
+    customerName: customer.name,
+    phone: normalized,
+    payments: record.payments?.map((payment) => ({ ...payment })),
+  }));
+  next.history = next.history.map((record) =>
+    record.customerId === customerId || customerHistoryIds.has(record.id)
+      ? { ...record, customerId, customerName: customer.name, phone: normalized }
+      : record
+  );
   next.entries.filter((entry) => entry.customerId === customerId).forEach((entry) => {
     entry.phone = normalized;
   });
