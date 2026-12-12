@@ -134,12 +134,20 @@ export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdi
 }
 
 export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (historyId: string) => void }) {
-  const weekly = data.history.filter((h) => {
+  const weeklySettled = data.history.filter((h) => {
     if (h.kind === 'cancelled-deleted' || !h.settledDate) return false;
-    const d = new Date(h.settledDate);
-    const age = Date.now() - d.getTime();
+    const age = Date.now() - new Date(h.settledDate).getTime();
     return age >= 0 && age < 7 * 86400000;
-  });
+  }).length;
+  const allPartialPayments = [
+    ...data.entries.flatMap((entry) => entry.payments ?? []),
+    ...data.history.flatMap((record) => record.payments ?? []),
+  ];
+  const weeklyPartial = allPartialPayments.filter((payment) => {
+    const age = Date.now() - new Date(payment.paidAt).getTime();
+    return age >= 0 && age < 7 * 86400000;
+  }).length;
+  const weeklyPaidCount = weeklySettled + weeklyPartial;
   const weeklyNew = data.entries.filter((entry) => {
     const age = Date.now() - new Date(entry.createdAt).getTime();
     return age >= 0 && age < 7 * 86400000;
@@ -153,8 +161,8 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
           <p className="text-2xl font-extrabold text-blue-700">{weeklyNew}</p>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <p className="text-xs text-slate-500 flex items-center gap-1"><CheckCheck size={12} /> इस हफ्ते चुकाए / कैंसिल</p>
-          <p className="text-2xl font-extrabold text-green-700">{weekly.length}</p>
+          <p className="text-xs text-slate-500 flex items-center gap-1"><CheckCheck size={12} /> इस हफ्ते जमा / कैंसिल</p>
+          <p className="text-2xl font-extrabold text-green-700">{weeklyPaidCount}</p>
         </div>
       </div>
 
