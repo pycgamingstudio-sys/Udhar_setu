@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Upload, Database, Trash2, Smartphone, Store } from 'lucide-react';
 import type { AppData } from '@/types';
 import { defaultData, normalizeAppData } from '@/lib/store';
+import { todayLocal } from '@/lib/format';
 
 interface Props {
   data: AppData;
@@ -20,9 +21,9 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `udhar-setu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `udhar-setu-backup-${todayLocal()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const importBackup = (file: File) => {
@@ -62,6 +63,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
           value={shopName}
           onChange={(e) => onShopName(e.target.value)}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none"
+          maxLength={60}
           placeholder="मेरी दुकान"
         />
         <p className="text-xs text-slate-500 mt-1">WhatsApp रिमाइंडर मैसेज में यही नाम जाएगा।</p>
