@@ -6,7 +6,7 @@ import { todayLocal } from '@/lib/format';
 
 interface Props {
   data: AppData;
-  onCommit: (data: AppData, message: string) => void;
+  onCommit: (data: AppData, message: string) => boolean | void;
   shopName: string;
   onShopName: (name: string) => void;
 }
@@ -40,7 +40,10 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
           setImportMsg('यह फाइल सही Udhar Setu बैकअप नहीं है।');
           return;
         }
-        onCommit(parsed, 'बैकअप रीस्टोर हो गया');
+        if (onCommit(parsed, 'बैकअप रीस्टोर हो गया') === false) {
+          setImportMsg('बैकअप सेव नहीं हुआ। डिवाइस की स्टोरेज खाली करें और फिर कोशिश करें।');
+          return;
+        }
         setImportMsg('');
       } catch {
         setImportMsg('फाइल पढ़ने में दिक्कत — सही JSON बैकअप चुनें');
