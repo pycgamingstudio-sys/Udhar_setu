@@ -145,14 +145,19 @@ export default function App() {
     saveData(data, userId);
     if (!userId || !cloudReady) return;
 
-    const timer = window.setTimeout(() => {
+    const syncCloud = () => {
       void saveCloudData(userId, data).catch(() => {
         setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
         window.setTimeout(() => setToast(null), 4000);
       });
-    }, 450);
+    };
+    const timer = window.setTimeout(syncCloud, 450);
+    window.addEventListener('online', syncCloud);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', syncCloud);
+    };
   }, [data, userId, authReady, cloudReady]);
 
 
