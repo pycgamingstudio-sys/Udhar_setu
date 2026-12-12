@@ -24,7 +24,7 @@ function normalizePayments(value: unknown, strict: boolean): PaymentRecord[] | n
     Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) && typeof item.paidAt === 'string' &&
     (!strict || Number.isFinite(Date.parse(item.paidAt)))
   );
-  if (strict && valid.length !== value.length) return null;
+  if (strict && (valid.length !== value.length || new Set(valid.map((item) => item.id)).size !== valid.length)) return null;
   return valid.map((item) => ({
     id: item.id as string,
     amount: item.amount as number,
@@ -45,7 +45,7 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
     (item.daysTaken === null || (typeof item.daysTaken === 'number' && Number.isFinite(item.daysTaken) && item.daysTaken >= 0)) &&
     (item.kind === 'settled' || item.kind === 'cancelled-deleted')
   );
-  if (strict && valid.length !== value.length) return null;
+  if (strict && (valid.length !== value.length || new Set(valid.map((item) => item.id)).size !== valid.length)) return null;
   const normalized: HistoryEntry[] = [];
   for (const item of valid) {
     const payments = normalizePayments(item.payments, strict);
@@ -81,7 +81,7 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     typeof item.createdAt === 'string' && (!strict || Number.isFinite(Date.parse(item.createdAt))) &&
     (item.reminderSentOn === null || item.reminderSentOn === undefined || (typeof item.reminderSentOn === 'string' && (!strict || isValidLedgerDate(item.reminderSentOn))))
   );
-  if (strict && validEntries.length !== value.entries.length) return null;
+  if (strict && (validEntries.length !== value.entries.length || new Set(validEntries.map((item) => item.id)).size !== validEntries.length)) return null;
   const entries: Entry[] = [];
   for (const item of validEntries) {
     const payments = normalizePayments(item.payments, strict);
@@ -104,7 +104,7 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone) &&
     typeof item.createdAt === 'string' && (!strict || Number.isFinite(Date.parse(item.createdAt)))
   );
-  if (strict && validCustomers.length !== value.customers.length) return null;
+  if (strict && (validCustomers.length !== value.customers.length || new Set(validCustomers.map((item) => item.id)).size !== validCustomers.length)) return null;
   const customers: Customer[] = [];
   for (const item of validCustomers) {
     const history = normalizeHistory(item.history, strict);
@@ -119,6 +119,19 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
   }
   const history = normalizeHistory(value.history, strict);
   if (history === null) return null;
+  const knownCustomerIds = new Set(customers.map((customer) => customer.id));
+  for (const entry of entries) {
+    if (!knownCustomerIds.has(entry.customerId)) {
+      customers.push({
+        id: entry.customerId,
+        name: entry.customerName,
+        phone: entry.phone,
+        createdAt: entry.createdAt,
+        history: [],
+      });
+      knownCustomerIds.add(entry.customerId);
+    }
+  }
   return {
     version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1,
     shopName: typeof value.shopName === 'string' ? value.shopName : 'मेरी दुकान',
