@@ -74,7 +74,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
         <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-1"><Database size={18} className="text-blue-700" /> बैकअप और रिस्टोर</h3>
-        <p className="text-xs text-slate-500 mb-3">डेटा इस फोन में सेव रहता है (ऑफलाइन भी चलता है)। JSON फाइल में बैकअप लेकर रखें।</p>
+        <p className="text-xs text-slate-500 mb-3">डेटा इस फोन में ऑफलाइन उपयोग के लिए सेव रहता है। Google से साइन इन होने पर यह Supabase क्लाउड में भी सिंक होता है (इंटरनेट और सफल सिंक आवश्यक)। JSON बैकअप अलग से डाउनलोड करके सुरक्षित रखें।</p>
         <div className="flex gap-2">
           <button onClick={exportBackup} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-blue-700 text-white font-bold text-sm active:scale-[0.98] transition">
             <Download size={16} /> बैकअप लें
