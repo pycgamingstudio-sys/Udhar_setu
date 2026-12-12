@@ -40,7 +40,7 @@ export function addEntry(
   const amount = input.amount;
   const date = input.date || todayLocal();
   if (!name) throw new Error('ग्राहक का नाम लिखें।');
-  if (!Number.isFinite(amount) || amount <= 0 || amount >= 100000 || Math.round(amount * 100) !== amount * 100) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount >= 100000 || !hasMaxTwoDecimals(amount)) {
     throw new Error('रकम 0 से अधिक और ₹1,00,000 से कम होनी चाहिए (अधिकतम 2 दशमलव)।');
   }
   if (!isValidLedgerDate(date) || date > todayLocal()) throw new Error('एंट्री की तारीख सही चुनें।');
@@ -83,6 +83,10 @@ function cloneAppData(data: AppData): AppData {
   };
 }
 
+function hasMaxTwoDecimals(value: number): boolean {
+  return Math.abs(Math.round(value * 100) - value * 100) < 0.000001;
+}
+
 function isValidLedgerDate(value: string): boolean {
   if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);
@@ -94,7 +98,7 @@ function isValidLedgerDate(value: string): boolean {
 export function settleEntry(data: AppData, entryId: string, paidAmount: number): AppData {
   const current = data.entries.find((entry) => entry.id === entryId);
   if (!current || !Number.isFinite(paidAmount) || paidAmount <= 0 ||
-      Math.round(paidAmount * 100) !== paidAmount * 100 || paidAmount > current.amount) return data;
+      !hasMaxTwoDecimals(paidAmount) || paidAmount > current.amount) return data;
 
   const next = cloneAppData(data);
   const idx = next.entries.findIndex((entry) => entry.id === entryId);
@@ -168,23 +172,9 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
 }
 
 export function deleteEntry(data: AppData, entryId: string): AppData {
+  if (!data.entries.some((entry) => entry.id === entryId)) return data;
   const next = cloneAppData(data);
-  const idx = next.entries.findIndex((entry) => entry.id === entryId);
-  if (idx === -1) return data;
-  const entry = next.entries[idx];
-  next.entries.splice(idx, 1);
-  const rec: HistoryEntry = {
-    id: uid(),
-    entryId: entry.id,
-    amount: entry.amount,
-    note: entry.note,
-    takenDate: entry.date,
-    settledDate: null,
-    settledAmount: 0,
-    daysTaken: null,
-    kind: 'cancelled-deleted',
-  };
-  next.history.unshift(rec);
+  next.entries = next.entries.filter((entry) => entry.id !== entryId);
   return next;
 }
 
@@ -230,7 +220,7 @@ export function updateEntry(
   const current = data.entries.find((entry) => entry.id === entryId);
   if (!current) return data;
   if (patch.amount !== undefined && (!Number.isFinite(patch.amount) || patch.amount <= 0 ||
-      patch.amount >= 100000 || Math.round(patch.amount * 100) !== patch.amount * 100)) return data;
+      patch.amount >= 100000 || !hasMaxTwoDecimals(patch.amount))) return data;
   if (patch.date !== undefined && (!isValidLedgerDate(patch.date) || patch.date > todayLocal())) return data;
 
   const next = cloneAppData(data);
