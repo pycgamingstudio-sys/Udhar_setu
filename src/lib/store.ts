@@ -413,8 +413,10 @@ export function updateCustomerPhone(data: AppData, customerId: string, phone: st
 
 export function findMatches(data: AppData, nameQuery: string, phoneQuery: string): Customer[] {
   const nameQ = nameQuery.trim().toLowerCase();
-  let phoneQ = phoneQuery.replace(/\D/g, '');
-  if (phoneQ.length === 12 && phoneQ.startsWith('91')) phoneQ = phoneQ.slice(2);
+  const rawPhoneQuery = phoneQuery.trim();
+  let phoneQ = rawPhoneQuery.replace(/\D/g, '');
+  if (/^0091/.test(phoneQ)) phoneQ = phoneQ.slice(4);
+  else if (/^(?:\+91|91[\s-])/.test(rawPhoneQuery) || (phoneQ.length === 12 && phoneQ.startsWith('91'))) phoneQ = phoneQ.slice(2);
   else if (phoneQ.length === 11 && phoneQ.startsWith('0')) phoneQ = phoneQ.slice(1);
   const results: Array<{ c: Customer; score: number }> = [];
   for (const c of data.customers) {
