@@ -170,8 +170,8 @@ export function MergeModal({ entry, data, onClose, onCommit }: BaseProps) {
 
 function ModalShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4" role="dialog" aria-modal="true">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto overscroll-contain" role="dialog" aria-modal="true">
+      <div className="bg-white w-full sm:max-w-md rounded-3xl p-5 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-slate-900">{title}</h3>
           <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label="बंद करें">
