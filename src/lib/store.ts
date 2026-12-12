@@ -36,56 +36,72 @@ export function addEntry(
   data: AppData,
   input: { name: string; amount: number; phone: string; note: string; date?: string }
 ): { data: AppData; entry: Entry } {
-  const phone = cleanPhone(input.phone);
+  const name = input.name.trim();
+  const amount = input.amount;
   const date = input.date || todayLocal();
-  const now = new Date().toISOString();
+  if (!name) throw new Error('ग्राहक का नाम लिखें।');
+  if (!Number.isFinite(amount) || amount <= 0 || amount >= 100000 || Math.round(amount * 100) !== amount * 100) {
+    throw new Error('रकम 0 से अधिक और ₹1,00,000 से कम होनी चाहिए (अधिकतम 2 दशमलव)।');
+  }
+  if (!isValidLedgerDate(date) || date > todayLocal()) throw new Error('एंट्री की तारीख सही चुनें।');
 
-  let customer = data.customers.find(
-    (c) => c.name.trim().toLowerCase() === input.name.trim().toLowerCase() && c.phone === phone
+  const next = cloneAppData(data);
+  const phone = cleanPhone(input.phone);
+  const now = new Date().toISOString();
+  let customer = next.customers.find(
+    (c) => c.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase() && c.phone === phone
   );
-  const newCustomer: Customer | null = customer
-    ? null
-    : {
-        id: uid(),
-        name: input.name.trim(),
-        phone,
-        history: [],
-        createdAt: now,
-      };
-  if (newCustomer) {
-    data.customers.push(newCustomer);
-    customer = newCustomer;
+  if (!customer) {
+    customer = { id: uid(), name, phone, history: [], createdAt: now };
+    next.customers.push(customer);
   }
 
   const entry: Entry = {
     id: uid(),
-    customerId: customer!.id,
-    customerName: input.name.trim(),
+    customerId: customer.id,
+    customerName: name,
     phone,
-    amount: input.amount,
-    note: input.note.trim(),
+    amount,
+    note: input.note.trim().slice(0, 200),
     date,
     createdAt: now,
     reminderSentOn: null,
   };
-  data.entries.push(entry);
-  return { data, entry };
+  next.entries.push(entry);
+  return { data: next, entry };
 }
 
-// Settlement record for an entry (partial or full): reduce amount or move to history
+function cloneAppData(data: AppData): AppData {
+  return {
+    ...data,
+    entries: data.entries.map((entry) => ({ ...entry })),
+    customers: data.customers.map((customer) => ({
+      ...customer,
+      history: customer.history.map((record) => ({ ...record })),
+    })),
+    history: data.history.map((record) => ({ ...record })),
+  };
+}
+
+function isValidLedgerDate(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+// Settlement record for an entry (partial or full): reduce amount or move to history.
 export function settleEntry(data: AppData, entryId: string, paidAmount: number): AppData {
-  const idx = data.entries.findIndex((e) => e.id === entryId);
-  if (idx === -1) return data;
-  const entry = data.entries[idx];
-  if (paidAmount >= entry.amount) {
-    // Full settle -> move to history
-    data.entries.splice(idx, 1);
-    const days = Math.max(
-      0,
-      Math.round(
-        (new Date().getTime() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000
-      )
-    );
+  const current = data.entries.find((entry) => entry.id === entryId);
+  if (!current || !Number.isFinite(paidAmount) || paidAmount <= 0 ||
+      Math.round(paidAmount * 100) !== paidAmount * 100 || paidAmount > current.amount) return data;
+
+  const next = cloneAppData(data);
+  const idx = next.entries.findIndex((entry) => entry.id === entryId);
+  const entry = next.entries[idx];
+  if (paidAmount === entry.amount) {
+    next.entries.splice(idx, 1);
+    const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
     const rec: HistoryEntry = {
       id: uid(),
       entryId: entry.id,
@@ -97,39 +113,43 @@ export function settleEntry(data: AppData, entryId: string, paidAmount: number):
       daysTaken: days,
       kind: 'settled',
     };
-    data.history.unshift(rec);
-    const cust = data.customers.find((c) => c.id === entry.customerId);
-    if (cust) cust.history.unshift({ ...rec });
+    next.history.unshift(rec);
+    const customer = next.customers.find((item) => item.id === entry.customerId);
+    if (customer) customer.history.unshift({ ...rec });
   } else {
-    // Partial payment
-    entry.amount = entry.amount - paidAmount;
+    entry.amount = Math.round((entry.amount - paidAmount) * 100) / 100;
     entry.reminderSentOn = null;
   }
-  return data;
+  return next;
 }
 
 export function mergeEntries(data: AppData, entryIds: string[]): AppData {
-  if (entryIds.length < 2) return data;
-  const selected = data.entries.filter((e) => entryIds.includes(e.id));
-  if (!selected.length) return data;
-  const total = selected.reduce((s, e) => s + e.amount, 0);
-  const keep = selected.reduce((a, b) => (a.date <= b.date ? a : b)); // oldest date kept for aging
-  const others = selected.filter((e) => e.id !== keep.id);
+  const ids = [...new Set(entryIds)];
+  if (ids.length < 2) return data;
+  const selected = data.entries.filter((entry) => ids.includes(entry.id));
+  if (selected.length !== ids.length || new Set(selected.map((entry) => entry.customerId)).size !== 1) return data;
+  if (selected.some((entry) => !Number.isFinite(entry.amount) || entry.amount <= 0)) return data;
+
+  const next = cloneAppData(data);
+  const selectedIds = new Set(ids);
+  const selectedCopies = next.entries.filter((entry) => selectedIds.has(entry.id));
+  const total = Math.round(selectedCopies.reduce((sum, entry) => sum + entry.amount, 0) * 100) / 100;
+  if (!Number.isFinite(total) || total >= 100000) return data;
+  const keep = selectedCopies.reduce((oldest, entry) => entry.date <= oldest.date ? entry : oldest);
+  const otherNotes = selectedCopies.filter((entry) => entry.id !== keep.id).map((entry) => entry.note.trim()).filter(Boolean);
   keep.amount = total;
-  keep.note = others.reduce((acc, e) => acc + (e.note ? ` | ${e.note}` : ''), keep.note).slice(0, 200);
-  data.entries = data.entries.filter((e) => !others.includes(e));
-  return data;
+  keep.note = [keep.note.trim(), ...otherNotes].filter(Boolean).join(' | ').slice(0, 200);
+  next.entries = next.entries.filter((entry) => !selectedIds.has(entry.id) || entry.id === keep.id);
+  return next;
 }
 
 export function cancelEntry(data: AppData, entryId: string): AppData {
-  const idx = data.entries.findIndex((e) => e.id === entryId);
+  const next = cloneAppData(data);
+  const idx = next.entries.findIndex((entry) => entry.id === entryId);
   if (idx === -1) return data;
-  const entry = data.entries[idx];
-  data.entries.splice(idx, 1);
-  const days = Math.max(
-    0,
-    Math.round((new Date().getTime() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000)
-  );
+  const entry = next.entries[idx];
+  next.entries.splice(idx, 1);
+  const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
   const rec: HistoryEntry = {
     id: uid(),
     entryId: entry.id,
@@ -141,55 +161,65 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
     daysTaken: days,
     kind: 'settled',
   };
-  data.history.unshift(rec);
-  const cust = data.customers.find((c) => c.id === entry.customerId);
-  if (cust) cust.history.unshift({ ...rec });
-  return data;
+  next.history.unshift(rec);
+  const customer = next.customers.find((item) => item.id === entry.customerId);
+  if (customer) customer.history.unshift({ ...rec });
+  return next;
 }
 
 export function deleteEntry(data: AppData, entryId: string): AppData {
-  const idx = data.entries.findIndex((e) => e.id === entryId);
+  const next = cloneAppData(data);
+  const idx = next.entries.findIndex((entry) => entry.id === entryId);
   if (idx === -1) return data;
-  const entry = data.entries[idx];
-  data.entries.splice(idx, 1);
+  const entry = next.entries[idx];
+  next.entries.splice(idx, 1);
   const rec: HistoryEntry = {
     id: uid(),
     entryId: entry.id,
     amount: entry.amount,
     note: entry.note,
     takenDate: entry.date,
-    settledDate: new Date().toISOString(),
+    settledDate: null,
     settledAmount: 0,
     daysTaken: null,
     kind: 'cancelled-deleted',
   };
-  data.history.unshift(rec);
-  return data;
+  next.history.unshift(rec);
+  return next;
 }
 
 export function reopenEntry(data: AppData, historyId: string): AppData {
-  const idx = data.history.findIndex((h) => h.id === historyId);
-  if (idx === -1) return data;
-  const rec = data.history[idx];
-  data.history.splice(idx, 1);
-  // Rebuild as active entry
-  const cust = data.customers.find((c) => c.history.some((h) => h.id === historyId));
-  if (cust) {
-    cust.history = cust.history.filter((h) => h.id !== historyId);
+  const record = data.history.find((item) => item.id === historyId);
+  if (!record) return data;
+  const next = cloneAppData(data);
+  const idx = next.history.findIndex((item) => item.id === historyId);
+  next.history.splice(idx, 1);
+  let customer = next.customers.find((item) => item.history.some((history) => history.id === historyId));
+  if (customer) {
+    customer.history = customer.history.filter((history) => history.id !== historyId);
+  } else {
+    customer = {
+      id: uid(),
+      name: 'अनजान',
+      phone: '',
+      history: [],
+      createdAt: new Date().toISOString(),
+    };
+    next.customers.push(customer);
   }
   const entry: Entry = {
     id: uid(),
-    customerId: cust?.id ?? uid(),
-    customerName: cust?.name ?? 'अनजान',
-    phone: cust?.phone ?? '',
-    amount: rec.amount,
-    note: rec.note,
-    date: rec.takenDate,
+    customerId: customer.id,
+    customerName: customer.name,
+    phone: customer.phone,
+    amount: record.amount,
+    note: record.note,
+    date: record.takenDate,
     createdAt: new Date().toISOString(),
     reminderSentOn: null,
   };
-  data.entries.push(entry);
-  return data;
+  next.entries.push(entry);
+  return next;
 }
 
 export function updateEntry(
@@ -197,24 +227,35 @@ export function updateEntry(
   entryId: string,
   patch: Partial<Pick<Entry, 'amount' | 'phone' | 'note' | 'date' | 'customerName'>>
 ): AppData {
-  const entry = data.entries.find((e) => e.id === entryId);
-  if (!entry) return data;
-  Object.assign(entry, patch);
-  return data;
+  const current = data.entries.find((entry) => entry.id === entryId);
+  if (!current) return data;
+  if (patch.amount !== undefined && (!Number.isFinite(patch.amount) || patch.amount <= 0 ||
+      patch.amount >= 100000 || Math.round(patch.amount * 100) !== patch.amount * 100)) return data;
+  if (patch.date !== undefined && (!isValidLedgerDate(patch.date) || patch.date > todayLocal())) return data;
+
+  const next = cloneAppData(data);
+  const entry = next.entries.find((item) => item.id === entryId)!;
+  if (patch.phone !== undefined) entry.phone = cleanPhone(patch.phone);
+  if (patch.amount !== undefined) entry.amount = patch.amount;
+  if (patch.date !== undefined) entry.date = patch.date;
+  if (patch.note !== undefined) entry.note = patch.note.trim().slice(0, 200);
+  if (patch.customerName !== undefined && patch.customerName.trim()) entry.customerName = patch.customerName.trim().slice(0, 80);
+  return next;
 }
 
 export function updateCustomerPhone(data: AppData, customerId: string, phone: string): AppData {
-  const cust = data.customers.find((c) => c.id === customerId);
-  if (cust) cust.phone = cleanPhone(phone);
-  data.entries
-    .filter((e) => e.customerId === customerId)
-    .forEach((e) => {
-      e.phone = cleanPhone(phone);
-    });
-  return data;
+  const normalized = phone.trim() ? cleanPhone(phone) : '';
+  if (phone.trim() && !normalized) return data;
+  const next = cloneAppData(data);
+  const customer = next.customers.find((item) => item.id === customerId);
+  if (!customer) return data;
+  customer.phone = normalized;
+  next.entries.filter((entry) => entry.customerId === customerId).forEach((entry) => {
+    entry.phone = normalized;
+  });
+  return next;
 }
 
-// Matching: partial name OR partial phone (3+ digits, anywhere)
 export function findMatches(data: AppData, nameQuery: string, phoneQuery: string): Customer[] {
   const nameQ = nameQuery.trim().toLowerCase();
   const phoneQ = phoneQuery.replace(/\D/g, '');
