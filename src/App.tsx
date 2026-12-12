@@ -331,7 +331,7 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-blue-700 text-white shadow-lg" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <button onClick={() => setView('active')} className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-lg font-bold">₹</div>
+            <img src="/android-chrome-192x192.png" alt="Udhar Setu" className="w-9 h-9 rounded-xl bg-white object-contain p-0.5" />
             <div className="text-left">
               <p className="font-extrabold leading-tight">Udhar Setu</p>
               <p className="text-[11px] text-blue-200 leading-tight">{data.shopName}</p>

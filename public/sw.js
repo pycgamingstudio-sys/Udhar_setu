@@ -1,5 +1,5 @@
-const CACHE_NAME = 'udhar-setu-v2';
-const ASSETS = ['/', '/index.html', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon.svg'];
+const CACHE_NAME = 'udhar-setu-v3';
+const ASSETS = ['/', '/index.html', '/manifest.json', '/favicon.ico', '/favicon-16x16.png', '/favicon-32x32.png', '/apple-touch-icon.png', '/android-chrome-192x192.png', '/android-chrome-512x512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
