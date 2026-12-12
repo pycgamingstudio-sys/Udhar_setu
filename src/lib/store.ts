@@ -347,7 +347,7 @@ export function updateEntry(
   const current = data.entries.find((entry) => entry.id === entryId);
   if (!current) return data;
   if (patch.amount !== undefined && (!Number.isFinite(patch.amount) || patch.amount <= 0 ||
-      patch.amount >= 100000 || !hasMaxTwoDecimals(patch.amount))) return data;
+      !hasMaxTwoDecimals(patch.amount))) return data;
   if (patch.date !== undefined && (!isValidLedgerDate(patch.date) || patch.date > todayLocal())) return data;
 
   const next = cloneAppData(data);
