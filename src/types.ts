@@ -14,7 +14,10 @@ export interface PaymentRecord {
 
 export interface HistoryEntry {
   id: string;
-  entryId: string; // current active entry id if this record is the live one
+  entryId: string;
+  customerId?: string;
+  customerName?: string;
+  phone?: string; // current active entry id if this record is the live one
   amount: number;
   note: string;
   takenDate: string; // yyyy-mm-dd (may be backdated)
