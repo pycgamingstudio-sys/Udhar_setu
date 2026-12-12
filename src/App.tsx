@@ -23,7 +23,7 @@ interface Toast {
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [userId, setUserId] = useState<string | null>(null);
-  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
+  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
@@ -98,9 +98,8 @@ export default function App() {
         }
       } catch {
         if (!active || generation !== authGeneration) return;
-        setAccess({ kind: 'expired' });
-        setShowPricing(true);
-        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
+        setAccess({ kind: 'unavailable' });
+        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा कोशिश करें।' });
         window.setTimeout(() => setToast(null), 4000);
       }
       if (active && generation === authGeneration) setAuthReady(true);
@@ -289,7 +288,7 @@ export default function App() {
         )}
       </header>
 
-      {userId && access.kind !== 'checking' && (
+      {userId && access.kind !== 'checking' && access.kind !== 'unavailable' && (
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
@@ -302,11 +301,11 @@ export default function App() {
       )}
 
       <main className="max-w-lg mx-auto px-4 pt-4 pb-24">
-        {!userId || access.kind === 'checking' || access.kind === 'expired' ? (
+        {!userId || access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : 'आपका Free Trial समाप्त हो गया'}</h2>
-            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
-            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
+            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
+            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
           </div>
         ) : !data.shopName.trim() || data.shopName === 'मेरी दुकान' || cleanPhone(data.shopPhone).length !== 10 ? (
           <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">
