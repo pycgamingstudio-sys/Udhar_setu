@@ -41,7 +41,7 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
     (item.customerName === undefined || (typeof item.customerName === 'string' && item.customerName.trim().length > 0)) &&
     (item.phone === undefined || (typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone))) &&
     typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
-    typeof item.note === 'string' && item.note.length <= 200 && typeof item.takenDate === 'string' &&
+    typeof item.note === 'string' && typeof item.takenDate === 'string' &&
     (!strict || (isValidLedgerDate(item.takenDate) && item.takenDate <= todayLocal())) &&
     (item.settledDate === null || (typeof item.settledDate === 'string' && (!strict || Number.isFinite(Date.parse(item.settledDate))))) &&
     typeof item.settledAmount === 'number' && Number.isFinite(item.settledAmount) && item.settledAmount >= 0 && item.settledAmount <= item.amount &&
@@ -79,10 +79,10 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
   if (!isRecord(value) || !Array.isArray(value.entries) || !Array.isArray(value.customers)) return null;
   const validEntries = value.entries.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && item.id.length > 0 && typeof item.customerId === 'string' && item.customerId.length > 0 &&
-    typeof item.customerName === 'string' && item.customerName.trim().length > 0 && item.customerName.length <= 80 &&
+    typeof item.customerName === 'string' && item.customerName.trim().length > 0 &&
     typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone) &&
     typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
-    typeof item.note === 'string' && item.note.length <= 200 && typeof item.date === 'string' &&
+    typeof item.note === 'string' && typeof item.date === 'string' &&
     (!strict || (isValidLedgerDate(item.date) && item.date <= todayLocal())) &&
     typeof item.createdAt === 'string' && (!strict || Number.isFinite(Date.parse(item.createdAt))) &&
     (item.reminderSentOn === null || item.reminderSentOn === undefined || (typeof item.reminderSentOn === 'string' && (!strict || isValidLedgerDate(item.reminderSentOn))))
@@ -106,7 +106,7 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     });
   }
   const validCustomers = value.customers.filter((item): item is Record<string, unknown> => isRecord(item) &&
-    typeof item.id === 'string' && item.id.length > 0 && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 80 &&
+    typeof item.id === 'string' && item.id.length > 0 && typeof item.name === 'string' && item.name.trim().length > 0 &&
     typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone) &&
     typeof item.createdAt === 'string' && (!strict || Number.isFinite(Date.parse(item.createdAt)))
   );
