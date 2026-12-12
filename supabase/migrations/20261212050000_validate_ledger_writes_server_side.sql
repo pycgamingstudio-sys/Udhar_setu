@@ -118,6 +118,18 @@ begin
     if not public.udhar_setu_valid_history_record(v_record) then raise exception 'Invalid settlement history record.' using errcode = '22023'; end if;
     if v_record ? 'customerId' and not exists (select 1 from jsonb_array_elements(p_data->'customers') as c(value) where value->>'id' = v_record->>'customerId') then raise exception 'History record references a missing customer.' using errcode = '22023'; end if;
   end loop;
+  if (
+    with all_payments as (
+      select p.value->>'id' as id
+      from jsonb_array_elements(p_data->'entries') as e(value)
+      cross join lateral jsonb_array_elements(coalesce(e.value->'payments', '[]'::jsonb)) as p(value)
+      union all
+      select p.value->>'id' as id
+      from jsonb_array_elements(p_data->'history') as h(value)
+      cross join lateral jsonb_array_elements(coalesce(h.value->'payments', '[]'::jsonb)) as p(value)
+    )
+    select count(*) <> count(distinct id) from all_payments
+  ) then raise exception 'Partial payment identifiers must be unique across the ledger.' using errcode = '22023'; end if;
   if p_data ? 'shopName' and coalesce(jsonb_typeof(p_data->'shopName'), 'null') <> 'string' then raise exception 'Invalid shop name.' using errcode = '22023'; end if;
   if p_data ? 'version' and coalesce(jsonb_typeof(p_data->'version'), 'null') <> 'number' then raise exception 'Invalid data version.' using errcode = '22023'; end if;
   if p_data ? 'shopPhone' and (coalesce(jsonb_typeof(p_data->'shopPhone'), 'null') <> 'string' or ((p_data->>'shopPhone') <> '' and (p_data->>'shopPhone') !~ '^[6-9][0-9]{9}$')) then raise exception 'Invalid shop mobile number.' using errcode = '22023'; end if;
