@@ -82,9 +82,10 @@ Deno.serve(async (req: Request) => {
     const reusableAfter = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     const { data: reusableOrder, error: reusableOrderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, payment_session_id, created_at")
+      .select("order_id, payment_session_id, created_at, environment")
       .eq("user_id", authData.user.id)
       .eq("plan", plan)
+      .eq("environment", environment)
       .eq("status", "PENDING")
       .not("payment_session_id", "is", null)
       .gte("created_at", reusableAfter)
@@ -112,6 +113,7 @@ Deno.serve(async (req: Request) => {
       plan,
       amount,
       currency: "INR",
+      environment,
       status: "CREATED",
     });
     if (insertError) throw new Error("Could not create payment record.");
