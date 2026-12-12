@@ -37,6 +37,9 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
   if (!Array.isArray(value)) return strict ? null : [];
   const valid = value.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && item.id.length > 0 && typeof item.entryId === 'string' && item.entryId.length > 0 &&
+    (item.customerId === undefined || (typeof item.customerId === 'string' && item.customerId.length > 0)) &&
+    (item.customerName === undefined || (typeof item.customerName === 'string' && item.customerName.trim().length > 0)) &&
+    (item.phone === undefined || (typeof item.phone === 'string' && (!strict || !item.phone || cleanPhone(item.phone) === item.phone))) &&
     typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
     typeof item.note === 'string' && item.note.length <= 200 && typeof item.takenDate === 'string' &&
     (!strict || (isValidLedgerDate(item.takenDate) && item.takenDate <= todayLocal())) &&
@@ -56,6 +59,9 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
     normalized.push({
       id: item.id as string,
       entryId: item.entryId as string,
+      customerId: item.customerId as string | undefined,
+      customerName: item.customerName as string | undefined,
+      phone: item.phone as string | undefined,
       amount: item.amount as number,
       note: item.note as string,
       takenDate: item.takenDate as string,
@@ -249,6 +255,9 @@ export function settleEntry(data: AppData, entryId: string, paidAmount: number):
     const rec: HistoryEntry = {
       id: uid(),
       entryId: entry.id,
+      customerId: entry.customerId,
+      customerName: entry.customerName,
+      phone: entry.phone,
       amount: originalAmount,
       note: entry.note,
       takenDate: entry.date,
@@ -303,6 +312,9 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
   const rec: HistoryEntry = {
     id: uid(),
     entryId: entry.id,
+    customerId: entry.customerId,
+    customerName: entry.customerName,
+    phone: entry.phone,
     amount: originalAmount,
     note: entry.note,
     takenDate: entry.date,
@@ -331,14 +343,16 @@ export function reopenEntry(data: AppData, historyId: string): AppData {
   const next = cloneAppData(data);
   const idx = next.history.findIndex((item) => item.id === historyId);
   next.history.splice(idx, 1);
-  let customer = next.customers.find((item) => item.history.some((history) => history.id === historyId));
+  let customer = next.customers.find((item) =>
+    item.id === record.customerId || item.history.some((history) => history.id === historyId)
+  );
   if (customer) {
     customer.history = customer.history.filter((history) => history.id !== historyId);
   } else {
     customer = {
-      id: uid(),
-      name: 'अनजान',
-      phone: '',
+      id: record.customerId ?? uid(),
+      name: record.customerName ?? 'अनजान',
+      phone: record.phone ?? '',
       history: [],
       createdAt: new Date().toISOString(),
     };
