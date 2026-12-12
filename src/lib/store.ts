@@ -37,7 +37,7 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
   if (!Array.isArray(value)) return strict ? null : [];
   const valid = value.filter((item): item is Record<string, unknown> => isRecord(item) &&
     typeof item.id === 'string' && item.id.length > 0 && typeof item.entryId === 'string' && item.entryId.length > 0 &&
-    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) &&
+    typeof item.amount === 'number' && Number.isFinite(item.amount) && item.amount > 0 &&
     typeof item.note === 'string' && item.note.length <= 200 && typeof item.takenDate === 'string' &&
     (!strict || (isValidLedgerDate(item.takenDate) && item.takenDate <= todayLocal())) &&
     (item.settledDate === null || (typeof item.settledDate === 'string' && (!strict || Number.isFinite(Date.parse(item.settledDate))))) &&
@@ -213,7 +213,7 @@ function isValidLedgerDate(value: string): boolean {
 export function settleEntry(data: AppData, entryId: string, paidAmount: number): AppData {
   const current = data.entries.find((entry) => entry.id === entryId);
   if (!current || !Number.isFinite(paidAmount) || paidAmount <= 0 ||
-      !hasMaxTwoDecimals(paidAmount) || paidAmount > current.amount) return data;
+      (paidAmount !== current.amount && !hasMaxTwoDecimals(paidAmount)) || paidAmount > current.amount) return data;
 
   const next = cloneAppData(data);
   const idx = next.entries.findIndex((entry) => entry.id === entryId);
@@ -222,7 +222,7 @@ export function settleEntry(data: AppData, entryId: string, paidAmount: number):
     next.entries.splice(idx, 1);
     const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
     const previousPayments = entry.payments ?? [];
-    const originalAmount = Math.round((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
+    const originalAmount = Number((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)).toFixed(6));
     const rec: HistoryEntry = {
       id: uid(),
       entryId: entry.id,
@@ -241,7 +241,7 @@ export function settleEntry(data: AppData, entryId: string, paidAmount: number):
   } else {
     const payment: PaymentRecord = { id: uid(), amount: paidAmount, paidAt: new Date().toISOString() };
     entry.payments = [...(entry.payments ?? []), payment];
-    entry.amount = Math.round((entry.amount - paidAmount) * 100) / 100;
+    entry.amount = Number((entry.amount - paidAmount).toFixed(6));
     entry.reminderSentOn = null;
   }
   return next;
@@ -257,8 +257,8 @@ export function mergeEntries(data: AppData, entryIds: string[]): AppData {
   const next = cloneAppData(data);
   const selectedIds = new Set(ids);
   const selectedCopies = next.entries.filter((entry) => selectedIds.has(entry.id));
-  const total = Math.round(selectedCopies.reduce((sum, entry) => sum + entry.amount, 0) * 100) / 100;
-  if (!Number.isFinite(total) || total <= 0 || !hasMaxTwoDecimals(total)) return data;
+  const total = Number(selectedCopies.reduce((sum, entry) => sum + entry.amount, 0).toFixed(6));
+  if (!Number.isFinite(total) || total <= 0) return data;
   const keep = selectedCopies.reduce((oldest, entry) => entry.date <= oldest.date ? entry : oldest);
   const otherNotes = selectedCopies.filter((entry) => entry.id !== keep.id).map((entry) => entry.note.trim()).filter(Boolean);
   keep.amount = total;
@@ -276,7 +276,7 @@ export function cancelEntry(data: AppData, entryId: string): AppData {
   next.entries.splice(idx, 1);
   const days = Math.max(0, Math.round((Date.now() - new Date(entry.date + 'T00:00:00').getTime()) / 86400000));
   const previousPayments = entry.payments ?? [];
-  const originalAmount = Math.round((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
+  const originalAmount = Number((entry.amount + previousPayments.reduce((sum, payment) => sum + payment.amount, 0)).toFixed(6));
   const rec: HistoryEntry = {
     id: uid(),
     entryId: entry.id,
@@ -321,7 +321,7 @@ export function reopenEntry(data: AppData, historyId: string): AppData {
     };
     next.customers.push(customer);
   }
-  const remainingAmount = Math.round((record.amount - (record.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0)) * 100) / 100;
+  const remainingAmount = Number((record.amount - (record.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0)).toFixed(6));
   if (!Number.isFinite(remainingAmount) || remainingAmount <= 0) return data;
   const entry: Entry = {
     id: uid(),
@@ -347,7 +347,7 @@ export function updateEntry(
   const current = data.entries.find((entry) => entry.id === entryId);
   if (!current) return data;
   if (patch.amount !== undefined && (!Number.isFinite(patch.amount) || patch.amount <= 0 ||
-      !hasMaxTwoDecimals(patch.amount))) return data;
+      (patch.amount !== current.amount && !hasMaxTwoDecimals(patch.amount)))) return data;
   if (patch.date !== undefined && (!isValidLedgerDate(patch.date) || patch.date > todayLocal())) return data;
 
   const next = cloneAppData(data);
