@@ -50,6 +50,9 @@ function normalizeHistory(value: unknown, strict: boolean): HistoryEntry[] | nul
   for (const item of valid) {
     const payments = normalizePayments(item.payments, strict);
     if (payments === null) return null;
+    const priorPaid = payments.reduce((sum, payment) => sum + payment.amount, 0);
+    if (strict && (priorPaid >= Number(item.amount) ||
+        (item.kind === 'settled' && (item.settledAmount !== item.amount || !item.settledDate)))) return null;
     normalized.push({
       id: item.id as string,
       entryId: item.entryId as string,
