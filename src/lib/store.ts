@@ -439,11 +439,11 @@ export function redEntries(data: AppData): Entry[] {
     const taken = new Date(y, m - 1, d);
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((today.getTime() - taken.getTime()) / 86400000) > 4;
+    return Math.round((today.getTime() - taken.getTime()) / 86400000) >= 4;
   });
 }
 
-// Sort: red (days > 4) on top with highest days first, then by date desc
+// Sort: red (days >= 4) on top with highest days first, then by date desc
 export function sortEntries(entries: Entry[]): Entry[] {
   const days = (e: Entry) => {
     const [y, m, d] = e.date.split('-').map(Number);
@@ -455,8 +455,8 @@ export function sortEntries(entries: Entry[]): Entry[] {
   return [...entries].sort((a, b) => {
     const da = days(a);
     const db = days(b);
-    const ra = da > 4 ? 1 : 0;
-    const rb = db > 4 ? 1 : 0;
+    const ra = da >= 4 ? 1 : 0;
+    const rb = db >= 4 ? 1 : 0;
     if (ra !== rb) return rb - ra;
     if (ra === 1) return db - da;
     return da - db;
