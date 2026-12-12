@@ -172,7 +172,7 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
               <div key={h.id} className="bg-white border border-slate-200 rounded-2xl p-4">
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0">
-                    <p className="font-bold text-slate-900 truncate">{cust?.name ?? '—'}</p>
+                    <p className="font-bold text-slate-900 truncate">{cust?.name ?? h.customerName ?? '—'}</p>
                     <p className="text-xs text-slate-500">
                       {h.amount ? `${formatRupee(h.amount)} का उधार` : 'एंट्री'} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
                     </p>
