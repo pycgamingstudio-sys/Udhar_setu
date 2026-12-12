@@ -179,6 +179,7 @@ export function addEntry(
   const amount = input.amount;
   const date = input.date || todayLocal();
   if (!name) throw new Error('ग्राहक का नाम लिखें।');
+  if (name.length > 80) throw new Error('ग्राहक का नाम 80 अक्षरों से छोटा रखें।');
   if (!Number.isFinite(amount) || amount <= 0 || amount >= 100000 || !hasMaxTwoDecimals(amount)) {
     throw new Error('रकम 0 से अधिक और ₹1,00,000 से कम होनी चाहिए (अधिकतम 2 दशमलव)।');
   }
