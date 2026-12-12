@@ -43,10 +43,12 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let hydratedUserId: string | null = null;
+    let authGeneration = 0;
 
     const hydrateUser = async (user: { id: string; email?: string; user_metadata?: Record<string, unknown> }) => {
       if (hydratedUserId === user.id) return;
       hydratedUserId = user.id;
+      const generation = ++authGeneration;
       setAuthReady(false);
       setCloudReady(false);
       setUserId(user.id);
@@ -58,7 +60,7 @@ export default function App() {
       });
       try {
         const cloudData = await loadCloudData(user.id);
-        if (active) {
+        if (active && generation === authGeneration) {
           const loaded = cloudData ?? loadData(user.id);
           setData({ ...loaded, shopPhone: loaded.shopPhone ?? '' });
           setProfileName(loaded.shopName === 'मेरी दुकान' ? '' : loaded.shopName);
@@ -66,7 +68,7 @@ export default function App() {
           setCloudReady(true);
         }
       } catch {
-        if (active) {
+        if (active && generation === authGeneration) {
           const local = loadData(user.id);
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
           setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
@@ -75,6 +77,8 @@ export default function App() {
           window.setTimeout(() => setToast(null), 4000);
         }
       }
+ 
+      if (!active || generation !== authGeneration) return;
 
       try {
         const [{ data: trial, error: trialError }, { data: subscription, error: subscriptionError }] = await Promise.all([
@@ -82,6 +86,7 @@ export default function App() {
           supabase.from('user_subscriptions').select('plan,status,current_period_start,current_period_end').eq('user_id', user.id).maybeSingle(),
         ]);
         if (trialError || subscriptionError) throw new Error('प्लान की स्थिति लोड नहीं हो सकी।');
+        if (!active || generation !== authGeneration) return;
         const now = Date.now();
         if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now) {
           setAccess({ kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan });
@@ -92,12 +97,13 @@ export default function App() {
           setShowPricing(true);
         }
       } catch {
+        if (!active || generation !== authGeneration) return;
         setAccess({ kind: 'expired' });
         setShowPricing(true);
         setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा खोलें।' });
         window.setTimeout(() => setToast(null), 4000);
       }
-      if (active) setAuthReady(true);
+      if (active && generation === authGeneration) setAuthReady(true);
     };
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, authSession) => {
@@ -105,6 +111,7 @@ export default function App() {
         void hydrateUser(authSession.user);
       } else if (event === 'SIGNED_OUT') {
         setShowSignIn(true);
+        authGeneration += 1;
         hydratedUserId = null;
         setUserId(null);
         setAccess({ kind: 'checking' });
@@ -113,6 +120,7 @@ export default function App() {
         setData(loadData());
         setAuthReady(true);
       } else if (event === 'INITIAL_SESSION' && !authSession) {
+        authGeneration += 1;
         setShowSignIn(true);
         setAuthReady(true);
       }
