@@ -34,6 +34,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Payment is not configured yet." }, 503, origin);
     }
 
+    if (!["sandbox", "production"].includes(environment)) return json({ error: "Invalid payment environment configuration." }, 500, origin);
+
     const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return json({ error: "Sign in required." }, 401, origin);
     const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -87,11 +89,12 @@ Deno.serve(async (req: Request) => {
       ["FAILED", "USER_DROPPED", "CANCELLED"].includes(String(p.payment_status))
     );
     if (failed || ["EXPIRED", "TERMINATED"].includes(String(order.order_status))) {
-      await admin.from("cashfree_orders").update({
+      const { error: updateError } = await admin.from("cashfree_orders").update({
         status: "FAILED",
         cf_order_status: String(order.order_status ?? "FAILED"),
         updated_at: new Date().toISOString(),
       }).eq("order_id", orderId).neq("status", "PAID");
+      if (updateError) throw new Error("Could not save failed payment status.");
       return json({ status: "failed" }, 200, origin);
     }
     return json({ status: "pending" }, 200, origin);
