@@ -65,7 +65,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
     }
     if (!date || date > todayLocal()) { setError('सही तारीख चुनें।'); return; }
     if (phone.trim() && !cleanPhone(phone)) { setError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; }
-    let next = updateEntry(data, entry.id, { amount: amt, phone: cleanPhone(phone) || entry.phone, note: note.trim(), date });
+    let next = updateEntry(data, entry.id, { amount: amt, phone: cleanPhone(phone), note: note.trim(), date });
     const cust = data.customers.find((c) => c.id === entry.customerId);
     if (cust && cleanPhone(phone) !== cust.phone) next = updateCustomerPhone(next, entry.customerId, phone);
     if (next === data) { setError('एंट्री अपडेट नहीं हो सकी। दोबारा जाँचें।'); return; }
