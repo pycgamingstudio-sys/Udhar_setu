@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
     if (profileError || !profileRow) return json({ error: "Save your shop profile before purchasing a plan." }, 400, origin);
     const phone = String(profileRow.data?.shopPhone ?? "").replace(/\D/g, "");
-    if (!/^\d{10}$/.test(phone)) return json({ error: "A valid shop mobile number is required in your profile." }, 400, origin);
+    if (!/^[6-9]\d{9}$/.test(phone)) return json({ error: "A valid Indian mobile number is required in your profile." }, 400, origin);
 
     const amount = plan === "monthly" ? 300 : 3000;
     const orderId = `udhar_${crypto.randomUUID().replaceAll("-", "")}`;
@@ -119,12 +119,16 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Cashfree could not create the payment session. Check the payment credentials and try again." }, 502, origin);
     }
 
-    await admin.from("cashfree_orders").update({
+    const { error: saveSessionError } = await admin.from("cashfree_orders").update({
       status: "PENDING",
       cf_order_status: result.order_status ?? "ACTIVE",
       payment_session_id: result.payment_session_id,
       updated_at: new Date().toISOString(),
     }).eq("order_id", orderId);
+    if (saveSessionError) {
+      console.error("cashfree-create-order could not persist payment session", saveSessionError.message);
+      return json({ error: "Payment session was created but could not be saved. Please retry safely." }, 500, origin);
+    }
 
     return json({
       order_id: orderId,
