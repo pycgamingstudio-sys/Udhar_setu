@@ -9,11 +9,11 @@ declare
   v_amount numeric;
 begin
   if coalesce(jsonb_typeof(p_payment), 'null') <> 'object' then return false; end if;
-  if jsonb_typeof(p_payment->'id') <> 'string' or nullif(btrim(p_payment->>'id'), '') is null then return false; end if;
-  if jsonb_typeof(p_payment->'amount') <> 'number' then return false; end if;
+  if coalesce(jsonb_typeof(p_payment->'id'), 'null') <> 'string' or nullif(btrim(p_payment->>'id'), '') is null then return false; end if;
+  if coalesce(jsonb_typeof(p_payment->'amount'), 'null') <> 'number' then return false; end if;
   v_amount := (p_payment->>'amount')::numeric;
   if v_amount <= 0 then return false; end if;
-  if jsonb_typeof(p_payment->'paidAt') <> 'string' then return false; end if;
+  if coalesce(jsonb_typeof(p_payment->'paidAt'), 'null') <> 'string' then return false; end if;
   perform (p_payment->>'paidAt')::timestamptz;
   return true;
 exception when others then
@@ -35,20 +35,20 @@ declare
   v_payments jsonb;
 begin
   if coalesce(jsonb_typeof(p_record), 'null') <> 'object' then return false; end if;
-  if jsonb_typeof(p_record->'id') <> 'string' or nullif(btrim(p_record->>'id'), '') is null then return false; end if;
-  if jsonb_typeof(p_record->'entryId') <> 'string' or nullif(btrim(p_record->>'entryId'), '') is null then return false; end if;
-  if jsonb_typeof(p_record->'amount') <> 'number' or jsonb_typeof(p_record->'settledAmount') <> 'number' then return false; end if;
+  if coalesce(jsonb_typeof(p_record->'id'), 'null') <> 'string' or nullif(btrim(p_record->>'id'), '') is null then return false; end if;
+  if coalesce(jsonb_typeof(p_record->'entryId'), 'null') <> 'string' or nullif(btrim(p_record->>'entryId'), '') is null then return false; end if;
+  if coalesce(jsonb_typeof(p_record->'amount'), 'null') <> 'number' or coalesce(jsonb_typeof(p_record->'settledAmount'), 'null') <> 'number' then return false; end if;
   v_amount := (p_record->>'amount')::numeric;
   v_settled := (p_record->>'settledAmount')::numeric;
   if v_amount <= 0 or v_settled < 0 or v_settled > v_amount then return false; end if;
-  if jsonb_typeof(p_record->'note') <> 'string' then return false; end if;
-  if jsonb_typeof(p_record->'takenDate') <> 'string' or (p_record->>'takenDate')::date > current_date then return false; end if;
+  if coalesce(jsonb_typeof(p_record->'note'), 'null') <> 'string' then return false; end if;
+  if coalesce(jsonb_typeof(p_record->'takenDate'), 'null') <> 'string' or (p_record->>'takenDate')::date > current_date then return false; end if;
   if (p_record->>'takenDate') !~ '^\d{4}-\d{2}-\d{2}$' then return false; end if;
   if p_record ? 'settledDate' and jsonb_typeof(p_record->'settledDate') not in ('null', 'string') then return false; end if;
   if jsonb_typeof(p_record->'settledDate') = 'string' then perform (p_record->>'settledDate')::timestamptz; end if;
-  if jsonb_typeof(p_record->'daysTaken') not in ('null', 'number') then return false; end if;
+  if not (p_record ? 'daysTaken') or coalesce(jsonb_typeof(p_record->'daysTaken'), 'null') not in ('null', 'number') then return false; end if;
   if jsonb_typeof(p_record->'daysTaken') = 'number' and (p_record->>'daysTaken')::numeric < 0 then return false; end if;
-  if p_record->>'kind' not in ('settled', 'cancelled-deleted') then return false; end if;
+  if coalesce(p_record->>'kind', '') not in ('settled', 'cancelled-deleted') then return false; end if;
   if p_record->>'kind' = 'settled' and (v_settled <> v_amount or jsonb_typeof(p_record->'settledDate') <> 'string') then return false; end if;
   if p_record ? 'customerId' and (jsonb_typeof(p_record->'customerId') <> 'string' or nullif(btrim(p_record->>'customerId'), '') is null) then return false; end if;
   if p_record ? 'customerName' and (jsonb_typeof(p_record->'customerName') <> 'string' or nullif(btrim(p_record->>'customerName'), '') is null) then return false; end if;
@@ -92,8 +92,8 @@ begin
   if coalesce(jsonb_typeof(p_data), 'null') <> 'object' or pg_column_size(p_data) > 5242880 then
     raise exception 'Ledger snapshot must be a JSON object under 5 MB.' using errcode = '22023';
   end if;
-  if jsonb_typeof(p_data->'entries') <> 'array' or jsonb_typeof(p_data->'customers') <> 'array' or
-     jsonb_typeof(p_data->'history') <> 'array' then
+  if coalesce(jsonb_typeof(p_data->'entries'), 'null') <> 'array' or coalesce(jsonb_typeof(p_data->'customers'), 'null') <> 'array' or
+     coalesce(jsonb_typeof(p_data->'history'), 'null') <> 'array' then
     raise exception 'Ledger snapshot is missing required arrays.' using errcode = '22023';
   end if;
   if (select count(*) from jsonb_array_elements(p_data->'entries')) <>
@@ -110,14 +110,15 @@ begin
   end if;
   for v_customer in select value from jsonb_array_elements(p_data->'customers') as c(value) loop
     if coalesce(jsonb_typeof(v_customer), 'null') <> 'object' or
-       jsonb_typeof(v_customer->'id') <> 'string' or nullif(btrim(v_customer->>'id'), '') is null or
-       jsonb_typeof(v_customer->'name') <> 'string' or nullif(btrim(v_customer->>'name'), '') is null or
-       jsonb_typeof(v_customer->'phone') <> 'string' or
+       coalesce(jsonb_typeof(v_customer->'id'), 'null') <> 'string' or nullif(btrim(v_customer->>'id'), '') is null or
+       coalesce(jsonb_typeof(v_customer->'name'), 'null') <> 'string' or nullif(btrim(v_customer->>'name'), '') is null or
+       coalesce(jsonb_typeof(v_customer->'phone'), 'null') <> 'string' or
        (v_customer->>'phone') <> '' and (v_customer->>'phone') !~ '^[6-9][0-9]{9}$' then
       raise exception 'Invalid customer record.' using errcode = '22023';
     end if;
+    if coalesce(jsonb_typeof(v_customer->'createdAt'), 'null') <> 'string' then raise exception 'Invalid customer timestamp.' using errcode = '22023'; end if;
     perform (v_customer->>'createdAt')::timestamptz;
-    if jsonb_typeof(v_customer->'history') <> 'array' then
+    if coalesce(jsonb_typeof(v_customer->'history'), 'null') <> 'array' then
       raise exception 'Customer history must be an array.' using errcode = '22023';
     end if;
     if exists (select 1 from jsonb_array_elements(v_customer->'history') as h(value)
@@ -131,20 +132,21 @@ begin
   end loop;
   for v_entry in select value from jsonb_array_elements(p_data->'entries') as e(value) loop
     if coalesce(jsonb_typeof(v_entry), 'null') <> 'object' or
-       jsonb_typeof(v_entry->'id') <> 'string' or nullif(btrim(v_entry->>'id'), '') is null or
-       jsonb_typeof(v_entry->'customerId') <> 'string' or nullif(btrim(v_entry->>'customerId'), '') is null or
-       jsonb_typeof(v_entry->'customerName') <> 'string' or nullif(btrim(v_entry->>'customerName'), '') is null or
-       jsonb_typeof(v_entry->'phone') <> 'string' or
+       coalesce(jsonb_typeof(v_entry->'id'), 'null') <> 'string' or nullif(btrim(v_entry->>'id'), '') is null or
+       coalesce(jsonb_typeof(v_entry->'customerId'), 'null') <> 'string' or nullif(btrim(v_entry->>'customerId'), '') is null or
+       coalesce(jsonb_typeof(v_entry->'customerName'), 'null') <> 'string' or nullif(btrim(v_entry->>'customerName'), '') is null or
+       coalesce(jsonb_typeof(v_entry->'phone'), 'null') <> 'string' or
        (v_entry->>'phone') <> '' and (v_entry->>'phone') !~ '^[6-9][0-9]{9}$' or
-       jsonb_typeof(v_entry->'amount') <> 'number' or jsonb_typeof(v_entry->'note') <> 'string' then
+       coalesce(jsonb_typeof(v_entry->'amount'), 'null') <> 'number' or coalesce(jsonb_typeof(v_entry->'note'), 'null') <> 'string' then
       raise exception 'Invalid ledger entry.' using errcode = '22023';
     end if;
     v_amount := (v_entry->>'amount')::numeric;
     if v_amount <= 0 then raise exception 'Entry amount must be positive.' using errcode = '22023'; end if;
-    if jsonb_typeof(v_entry->'date') <> 'string' or (v_entry->>'date') !~ '^\d{4}-\d{2}-\d{2}$' or
+    if coalesce(jsonb_typeof(v_entry->'date'), 'null') <> 'string' or (v_entry->>'date') !~ '^\d{4}-\d{2}-\d{2}$' or
        (v_entry->>'date')::date > current_date then
       raise exception 'Entry date must be a valid date no later than today.' using errcode = '22023';
     end if;
+    if coalesce(jsonb_typeof(v_entry->'createdAt'), 'null') <> 'string' then raise exception 'Invalid entry timestamp.' using errcode = '22023'; end if;
     perform (v_entry->>'createdAt')::timestamptz;
     if v_entry ? 'reminderSentOn' and jsonb_typeof(v_entry->'reminderSentOn') not in ('null', 'string') then
       raise exception 'Invalid reminder date.' using errcode = '22023';
@@ -170,7 +172,7 @@ begin
       raise exception 'Invalid settlement history record.' using errcode = '22023';
     end if;
   end loop;
-  if p_data ? 'shopPhone' and (jsonb_typeof(p_data->'shopPhone') <> 'string' or
+  if p_data ? 'shopPhone' and (coalesce(jsonb_typeof(p_data->'shopPhone'), 'null') <> 'string' or
      (p_data->>'shopPhone') <> '' and (p_data->>'shopPhone') !~ '^[6-9][0-9]{9}$') then
     raise exception 'Invalid shop mobile number.' using errcode = '22023';
   end if;
