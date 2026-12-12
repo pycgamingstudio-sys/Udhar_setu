@@ -1,6 +1,9 @@
 -- This trigger-only SECURITY DEFINER function must not be callable through the public Data API.
 revoke all on function public.start_udhar_setu_trial() from public, anon, authenticated;
 
+-- The access helper only reads the caller's own rows, so it does not need elevated privileges.
+alter function public.udhar_setu_has_access() security invoker;
+
 do $
 begin
   if not exists (
