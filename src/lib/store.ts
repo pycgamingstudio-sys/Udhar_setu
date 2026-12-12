@@ -203,7 +203,7 @@ export function mergeEntries(data: AppData, entryIds: string[]): AppData {
   const selectedIds = new Set(ids);
   const selectedCopies = next.entries.filter((entry) => selectedIds.has(entry.id));
   const total = Math.round(selectedCopies.reduce((sum, entry) => sum + entry.amount, 0) * 100) / 100;
-  if (!Number.isFinite(total) || total >= 100000) return data;
+  if (!Number.isFinite(total) || total <= 0 || !hasMaxTwoDecimals(total)) return data;
   const keep = selectedCopies.reduce((oldest, entry) => entry.date <= oldest.date ? entry : oldest);
   const otherNotes = selectedCopies.filter((entry) => entry.id !== keep.id).map((entry) => entry.note.trim()).filter(Boolean);
   keep.amount = total;
