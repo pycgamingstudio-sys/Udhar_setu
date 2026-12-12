@@ -185,7 +185,10 @@ export default function App() {
 
   useEffect(() => {
     if (!authReady) return;
-    saveData(data, userId);
+    if (!saveData(data, userId)) {
+      setToast({ message: 'इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।' });
+      window.setTimeout(() => setToast(null), 4000);
+    }
     if (!userId || !cloudReady) return;
 
     const syncCloud = () => {
@@ -255,10 +258,13 @@ export default function App() {
   }, []);
 
   const commit = useCallback((next: AppData, message: string) => {
-    saveData(next, userId);
+    if (!saveData(next, userId)) {
+      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      return;
+    }
     setData({ ...next });
     showToast(message);
-  }, [showToast]);
+  }, [showToast, userId]);
 
   const handleWhatsApp = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
