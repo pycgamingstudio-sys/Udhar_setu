@@ -20,10 +20,45 @@ interface Toast {
   undo?: () => void;
 }
 
+type AccessState = {
+  kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable';
+  startedAt?: string;
+  endsAt?: string;
+  plan?: 'monthly' | 'yearly';
+};
+
+const accessCacheKey = (userId: string) => `udhar-setu-access-v1:${userId}`;
+
+function readCachedAccess(userId: string): AccessState | null {
+  try {
+    const raw = localStorage.getItem(accessCacheKey(userId));
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as AccessState;
+    if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind) ||
+        !cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
+    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly') return null;
+    if (new Date(cached.endsAt).getTime() <= Date.now()) {
+      return { kind: 'expired', startedAt: cached.startedAt, endsAt: cached.endsAt };
+    }
+    return cached;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAccess(userId: string, access: AccessState): void {
+  if (!['trial', 'paid', 'expired'].includes(access.kind)) return;
+  try {
+    localStorage.setItem(accessCacheKey(userId), JSON.stringify(access));
+  } catch {
+    // The verified server-side access check remains authoritative if storage is unavailable.
+  }
+}
+
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [userId, setUserId] = useState<string | null>(null);
-  const [access, setAccess] = useState<{ kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable'; startedAt?: string; endsAt?: string; plan?: 'monthly' | 'yearly' }>({ kind: 'checking' });
+  const [access, setAccess] = useState<AccessState>({ kind: 'checking' });
   const [authReady, setAuthReady] = useState(false);
   const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState<View>('active');
@@ -88,18 +123,25 @@ export default function App() {
         if (trialError || subscriptionError) throw new Error('प्लान की स्थिति लोड नहीं हो सकी।');
         if (!active || generation !== authGeneration) return;
         const now = Date.now();
-        if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now) {
-          setAccess({ kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan });
-        } else if (trial && new Date(trial.ends_at).getTime() > now) {
-          setAccess({ kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at });
-        } else {
-          setAccess({ kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at });
-          setShowPricing(true);
-        }
+        const verifiedAccess: AccessState = subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > now
+          ? { kind: 'paid', startedAt: subscription.current_period_start, endsAt: subscription.current_period_end, plan: subscription.plan }
+          : trial && new Date(trial.ends_at).getTime() > now
+            ? { kind: 'trial', startedAt: trial.started_at, endsAt: trial.ends_at }
+            : { kind: 'expired', startedAt: trial?.started_at, endsAt: trial?.ends_at };
+        setAccess(verifiedAccess);
+        writeCachedAccess(user.id, verifiedAccess);
+        if (verifiedAccess.kind === 'expired') setShowPricing(true);
       } catch {
         if (!active || generation !== authGeneration) return;
-        setAccess({ kind: 'unavailable' });
-        setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा कोशिश करें।' });
+        const cachedAccess = readCachedAccess(user.id);
+        if (cachedAccess) {
+          setAccess(cachedAccess);
+          if (cachedAccess.kind === 'expired') setShowPricing(true);
+          setToast({ message: 'इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।' });
+        } else {
+          setAccess({ kind: 'unavailable' });
+          setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा कोशिश करें।' });
+        }
         window.setTimeout(() => setToast(null), 4000);
       }
       if (active && generation === authGeneration) setAuthReady(true);
@@ -189,10 +231,12 @@ export default function App() {
 
   const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
     if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
-      setAccess({ kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end });
+      const verifiedAccess: AccessState = { kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end };
+      setAccess(verifiedAccess);
+      if (userId) writeCachedAccess(userId, verifiedAccess);
       setShowPricing(false);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
