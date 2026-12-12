@@ -116,11 +116,11 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     const history = normalizeHistory(item.history, strict);
     if (history === null) return null;
     customers.push({
-    id: item.id as string,
-    name: item.name as string,
-    phone: item.phone as string,
-    createdAt: item.createdAt as string,
-    history,
+      id: item.id as string,
+      name: item.name as string,
+      phone: item.phone as string,
+      createdAt: item.createdAt as string,
+      history: history.map((record) => ({ ...record, customerId: item.id as string, customerName: item.name as string, phone: item.phone as string })),
     });
   }
   const history = normalizeHistory(value.history, strict);
@@ -139,19 +139,27 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     }
   }
   for (const record of history) {
-    if (!record.customerId) continue;
-    const customer = customers.find((item) => item.id === record.customerId);
-    if (!customer) {
-      customers.push({
+    let customer = record.customerId
+      ? customers.find((item) => item.id === record.customerId)
+      : customers.find((item) => item.history.some((historyRecord) => historyRecord.id === record.id));
+    if (!customer && record.customerId) {
+      customer = {
         id: record.customerId,
         name: record.customerName ?? 'अनजान',
         phone: record.phone ?? '',
         createdAt: record.settledDate ?? new Date().toISOString(),
-        history: [{ ...record, payments: record.payments?.map((payment) => ({ ...payment })) }],
-      });
-      knownCustomerIds.add(record.customerId);
-    } else if (!customer.history.some((item) => item.id === record.id)) {
-      customer.history.push({ ...record, payments: record.payments?.map((payment) => ({ ...payment })) });
+        history: [],
+      };
+      customers.push(customer);
+      knownCustomerIds.add(customer.id);
+    }
+    if (customer) {
+      record.customerId = customer.id;
+      record.customerName = customer.name;
+      record.phone = customer.phone;
+      if (!customer.history.some((item) => item.id === record.id)) {
+        customer.history.push({ ...record, payments: record.payments?.map((payment) => ({ ...payment })) });
+      }
     }
   }
   return {
