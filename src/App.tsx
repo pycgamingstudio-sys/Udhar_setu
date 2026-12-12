@@ -294,10 +294,13 @@ export default function App() {
   const handleReopen = (historyId: string) => {
     if (pendingReopen) return;
     setPendingReopen(historyId);
-    const next = reopenEntry({ ...data, customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), entries: [...data.entries], history: [...data.history] }, historyId);
+    const next = reopenEntry(data, historyId);
     setPendingReopen(null);
-    setData(next);
-    showToast('एंट्री दोबारा चालू उधार में खोली गई');
+    if (next === data) {
+      showToast('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।');
+      return;
+    }
+    commit(next, 'एंट्री दोबारा चालू उधार में खोली गई');
   };
 
   const navItems: Array<{ id: View; label: string; icon: typeof Wallet }> = [
