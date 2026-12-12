@@ -1,5 +1,6 @@
 import type { AppData } from '@/types';
 import { supabase } from '@/lib/supabase';
+import { normalizeAppData } from '@/lib/store';
 
 export async function loadCloudData(userId: string): Promise<AppData | null> {
   const { data, error } = await supabase
@@ -9,7 +10,10 @@ export async function loadCloudData(userId: string): Promise<AppData | null> {
     .maybeSingle();
 
   if (error) throw error;
-  return (data?.data as AppData | undefined) ?? null;
+  if (!data?.data) return null;
+  const normalized = normalizeAppData(data.data);
+  if (!normalized) throw new Error('Cloud ledger data is invalid. Local data was preserved.');
+  return normalized;
 }
 
 export async function saveCloudData(userId: string, appData: AppData): Promise<void> {
