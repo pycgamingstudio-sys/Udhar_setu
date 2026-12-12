@@ -181,9 +181,14 @@ export function addEntry(
   const next = cloneAppData(data);
   const phone = cleanPhone(input.phone);
   const now = new Date().toISOString();
+  const normalizedName = name.toLocaleLowerCase();
   let customer = next.customers.find(
-    (c) => c.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase() && c.phone === phone
+    (item) => item.name.trim().toLocaleLowerCase() === normalizedName && item.phone === phone
   );
+  if (!customer && !phone) {
+    const sameNameCustomers = next.customers.filter((item) => item.name.trim().toLocaleLowerCase() === normalizedName);
+    if (sameNameCustomers.length === 1) customer = sameNameCustomers[0];
+  }
   if (!customer) {
     customer = { id: uid(), name, phone, history: [], createdAt: now };
     next.customers.push(customer);
@@ -193,7 +198,7 @@ export function addEntry(
     id: uid(),
     customerId: customer.id,
     customerName: name,
-    phone,
+    phone: customer.phone || phone,
     amount,
     note: input.note.trim().slice(0, 200),
     date,
