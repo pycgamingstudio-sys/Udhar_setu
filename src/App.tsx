@@ -483,7 +483,7 @@ export default function App() {
       <PricingModal
         open={!paymentOrderId && (showPricing || Boolean(userId && access.kind === 'expired'))}
         initialPlan={pricingPlan}
-        onClose={() => { if (!userId || access.kind === 'trial' || access.kind === 'paid') setShowPricing(false); }}
+        onClose={() => setShowPricing(false)}
         data={data}
         userId={userId}
         onSubscriptionChange={syncSubscription}
