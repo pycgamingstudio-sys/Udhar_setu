@@ -102,10 +102,13 @@ Deno.serve(async (req: Request) => {
       return json({ received: true, status: "paid" });
     }
 
-    if (eventType.includes("FAILED") || paymentStatus === "FAILED" || paymentStatus === "USER_DROPPED") {
-      await admin.from("cashfree_orders").update({
-        status: "FAILED", cf_order_status: paymentStatus || eventType, updated_at: new Date().toISOString(),
+    if (eventType.includes("FAILED") || ["FAILED", "USER_DROPPED", "CANCELLED"].includes(paymentStatus)) {
+      const { error: updateError } = await admin.from("cashfree_orders").update({
+        status: paymentStatus === "CANCELLED" ? "CANCELLED" : "FAILED",
+        cf_order_status: paymentStatus || eventType,
+        updated_at: new Date().toISOString(),
       }).eq("order_id", orderId).neq("status", "PAID");
+      if (updateError) throw new Error("Could not save failed payment status.");
     }
 
     return json({ received: true, status: paymentStatus || eventType || "ignored" });
