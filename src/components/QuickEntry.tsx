@@ -55,7 +55,14 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     setBusy(true);
     setError('');
     // Fresh data ref in case list changed
-    const result = addEntry({ ...data, entries: [...data.entries], customers: data.customers.map((c) => ({ ...c, history: [...c.history] })), history: [...data.history] }, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
+    let result: ReturnType<typeof addEntry>;
+    try {
+      result = addEntry(data, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'एंट्री सेव नहीं हो सकी।');
+      setBusy(false);
+      return;
+    }
     setName('');
     setAmount('');
     setPhone('');
