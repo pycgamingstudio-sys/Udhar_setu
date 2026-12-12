@@ -19,6 +19,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "*";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (Number(req.headers.get("content-length") ?? 0) > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -42,7 +43,17 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return json({ error: "Invalid session." }, 401, origin);
 
-    const { order_id: orderId } = await req.json();
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400, origin);
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid JSON body." }, 400, origin);
+    }
+    const orderId = body.order_id;
     if (typeof orderId !== "string" || !/^udhar_[a-f0-9-]{32,36}$/i.test(orderId)) {
       return json({ error: "Invalid order ID." }, 400, origin);
     }
