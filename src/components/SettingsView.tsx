@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Upload, Database, Trash2, Smartphone, Store } from 'lucide-react';
 import type { AppData } from '@/types';
-import { defaultData } from '@/lib/store';
+import { defaultData, normalizeAppData } from '@/lib/store';
 
 interface Props {
   data: AppData;
@@ -26,15 +26,20 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
   };
 
   const importBackup = (file: File) => {
+    if (file.size > 20 * 1024 * 1024) {
+      setImportMsg('बैकअप फाइल 20 MB से छोटी होनी चाहिए।');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setImportMsg('फाइल पढ़ने में दिक्कत — दोबारा कोशिश करें।');
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as AppData;
-        if (!parsed || !Array.isArray(parsed.entries) || !Array.isArray(parsed.customers)) {
-          setImportMsg('यह फाइल सही बैकअप नहीं लगती');
+        const parsed = normalizeAppData(JSON.parse(String(reader.result)));
+        if (!parsed) {
+          setImportMsg('यह फाइल सही Udhar Setu बैकअप नहीं है।');
           return;
         }
-        onCommit({ ...defaultData(), ...parsed }, 'बैकअप रीस्टोर हो गया');
+        onCommit(parsed, 'बैकअप रीस्टोर हो गया');
         setImportMsg('');
       } catch {
         setImportMsg('फाइल पढ़ने में दिक्कत — सही JSON बैकअप चुनें');
