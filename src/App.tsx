@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X, Store, Phone } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
 import { cleanPhone } from '@/lib/format';
-import { loadData, saveData, reopenEntry } from '@/lib/store';
+import { loadData, saveData, reopenEntry, normalizeAppData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
@@ -216,8 +216,14 @@ export default function App() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_app_data', filter: `user_id=eq.${userId}` },
         (payload) => {
-          const remote = (payload.new as { data?: AppData }).data;
-          if (remote) {
+          const remoteRaw = (payload.new as { data?: unknown }).data;
+          if (remoteRaw) {
+            const remote = normalizeAppData(remoteRaw);
+            if (!remote) {
+              setToast({ message: 'क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।' });
+              window.setTimeout(() => setToast(null), 4000);
+              return;
+            }
             setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
           }
         }
