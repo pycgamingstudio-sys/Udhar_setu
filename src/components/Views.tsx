@@ -135,7 +135,7 @@ export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdi
 
 export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (historyId: string) => void }) {
   const weekly = data.history.filter((h) => {
-    if (!h.settledDate) return false;
+    if (h.kind === 'cancelled-deleted' || !h.settledDate) return false;
     const d = new Date(h.settledDate);
     const age = Date.now() - d.getTime();
     return age >= 0 && age < 7 * 86400000;
