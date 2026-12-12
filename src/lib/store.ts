@@ -138,6 +138,22 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
       knownCustomerIds.add(entry.customerId);
     }
   }
+  for (const record of history) {
+    if (!record.customerId) continue;
+    const customer = customers.find((item) => item.id === record.customerId);
+    if (!customer) {
+      customers.push({
+        id: record.customerId,
+        name: record.customerName ?? 'अनजान',
+        phone: record.phone ?? '',
+        createdAt: record.settledDate ?? new Date().toISOString(),
+        history: [{ ...record, payments: record.payments?.map((payment) => ({ ...payment })) }],
+      });
+      knownCustomerIds.add(record.customerId);
+    } else if (!customer.history.some((item) => item.id === record.id)) {
+      customer.history.push({ ...record, payments: record.payments?.map((payment) => ({ ...payment })) });
+    }
+  }
   return {
     version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1,
     shopName: typeof value.shopName === 'string' ? value.shopName : 'मेरी दुकान',
