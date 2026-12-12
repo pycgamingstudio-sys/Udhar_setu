@@ -8,7 +8,7 @@ import MatchList, { HistoryBanner } from '@/components/MatchList';
 interface Props {
   data: AppData;
   todayKey: string;
-  onCommit: (data: AppData, message: string) => void;
+  onCommit: (data: AppData, message: string) => boolean | void;
 }
 
 export default function QuickEntry({ data, todayKey, onCommit }: Props) {
@@ -63,6 +63,12 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
       setBusy(false);
       return;
     }
+    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
+    if (onCommit(result.data, label) === false) {
+      setError('एंट्री सेव नहीं हुई। जगह खाली करके दोबारा कोशिश करें।');
+      setBusy(false);
+      return;
+    }
     setName('');
     setAmount('');
     setPhone('');
@@ -70,8 +76,6 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     setSelected(null);
     setBackdated(false);
     setDate(todayLocal());
-    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
-    onCommit(result.data, label);
     setTimeout(() => setBusy(false), 400);
   };
 
