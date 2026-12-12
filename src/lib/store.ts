@@ -139,9 +139,8 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     }
   }
   for (const record of history) {
-    let customer = record.customerId
-      ? customers.find((item) => item.id === record.customerId)
-      : customers.find((item) => item.history.some((historyRecord) => historyRecord.id === record.id));
+    let customer = customers.find((item) => item.history.some((historyRecord) => historyRecord.id === record.id)) ??
+      (record.customerId ? customers.find((item) => item.id === record.customerId) : undefined);
     if (!customer && record.customerId) {
       customer = {
         id: record.customerId,
