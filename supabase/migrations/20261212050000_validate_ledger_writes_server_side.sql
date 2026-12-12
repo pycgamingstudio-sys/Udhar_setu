@@ -95,6 +95,7 @@ begin
     perform (v_customer->>'createdAt')::timestamptz;
     if coalesce(jsonb_typeof(v_customer->'history'), 'null') <> 'array' then raise exception 'Customer history must be an array.' using errcode = '22023'; end if;
     if exists (select 1 from jsonb_array_elements(v_customer->'history') as h(value) where not public.udhar_setu_valid_history_record(value)) then raise exception 'Invalid customer history record.' using errcode = '22023'; end if;
+    if exists (select 1 from jsonb_array_elements(v_customer->'history') as h(value) where value ? 'customerId' and value->>'customerId' <> v_customer->>'id') then raise exception 'Customer history is linked to a different customer.' using errcode = '22023'; end if;
     if (select count(*) from jsonb_array_elements(v_customer->'history')) <> (select count(distinct value->>'id') from jsonb_array_elements(v_customer->'history') as h(value)) then raise exception 'Duplicate customer history identifiers.' using errcode = '22023'; end if;
   end loop;
   for v_entry in select value from jsonb_array_elements(p_data->'entries') as e(value) loop
@@ -115,6 +116,7 @@ begin
   end loop;
   for v_record in select value from jsonb_array_elements(p_data->'history') as h(value) loop
     if not public.udhar_setu_valid_history_record(v_record) then raise exception 'Invalid settlement history record.' using errcode = '22023'; end if;
+    if v_record ? 'customerId' and not exists (select 1 from jsonb_array_elements(p_data->'customers') as c(value) where value->>'id' = v_record->>'customerId') then raise exception 'History record references a missing customer.' using errcode = '22023'; end if;
   end loop;
   if p_data ? 'shopName' and coalesce(jsonb_typeof(p_data->'shopName'), 'null') <> 'string' then raise exception 'Invalid shop name.' using errcode = '22023'; end if;
   if p_data ? 'version' and coalesce(jsonb_typeof(p_data->'version'), 'null') <> 'number' then raise exception 'Invalid data version.' using errcode = '22023'; end if;
