@@ -96,7 +96,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
         <div>
           <input
             value={name}
-            onChange={(e) => { setName(e.target.value); setError(''); }}
+            onChange={(e) => { const value = e.target.value; setName(value); if (selected && value.trim().toLocaleLowerCase() !== selected.name.toLocaleLowerCase()) setSelected(null); setError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); amountRef.current?.focus(); } }}
             placeholder="ग्राहक का नाम (आवाज़ से टाइप भी कर सकते हैं)"
             className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
@@ -124,7 +124,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
         <input
           ref={phoneRef}
           value={phone}
-          onChange={(e) => { setPhone(e.target.value); setError(''); }}
+          onChange={(e) => { const value = e.target.value; setPhone(value); if (selected && cleanPhone(value) !== selected.phone) setSelected(null); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); noteRef.current?.focus(); } }}
           placeholder="मोबाइल नंबर (optional — न हो तो छोड़ दें)"
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
