@@ -257,13 +257,14 @@ export default function App() {
     setTimeout(() => setToast(null), undo ? 6000 : 3000);
   }, []);
 
-  const commit = useCallback((next: AppData, message: string) => {
+  const commit = useCallback((next: AppData, message: string): boolean => {
     if (!saveData(next, userId)) {
       showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
-      return;
+      return false;
     }
     setData({ ...next });
     showToast(message);
+    return true;
   }, [showToast, userId]);
 
   const handleWhatsApp = (entry: Entry) => {
