@@ -83,11 +83,12 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, adminKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: storedOrder, error: orderError } = await admin
       .from("cashfree_orders")
-      .select("order_id, amount, currency, status")
+      .select("order_id, amount, currency, status, environment")
       .eq("order_id", orderId)
       .maybeSingle();
 
     if (orderError || !storedOrder) return json({ error: "Unknown order." }, 404);
+    if (storedOrder.environment !== environment) return json({ error: "Cashfree environment does not match the stored order." }, 409);
     if (storedOrder.status === "PAID") return json({ received: true, status: "already_processed" });
 
     if (eventType === "PAYMENT_SUCCESS_WEBHOOK" && paymentStatus === "SUCCESS") {
