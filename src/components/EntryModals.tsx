@@ -59,8 +59,8 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
 
   const save = () => {
     const amt = parseAmountInput(amount);
-    if (amt == null || amt <= 0 || amt >= 100000 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) {
-      setError('रकम सही लिखें (अधिकतम 2 दशमलव और ₹1,00,000 से कम)।');
+    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) {
+      setError('रकम सही लिखें (0 से अधिक और अधिकतम 2 दशमलव)।');
       return;
     }
     if (!date || date > todayLocal()) { setError('सही तारीख चुनें।'); return; }
