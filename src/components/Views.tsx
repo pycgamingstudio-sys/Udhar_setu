@@ -172,6 +172,11 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
                     <p className="text-xs text-slate-500">
                       {h.amount ? `${formatRupee(h.amount)} का उधार` : 'एंट्री'} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
                     </p>
+                    {h.payments?.length ? (
+                      <p className="text-xs text-emerald-700 mt-0.5">
+                        पहले जमा: {formatRupee(h.payments.reduce((sum, payment) => sum + payment.amount, 0))} · {h.payments.length} आंशिक भुगतान
+                      </p>
+                    ) : null}
                     {h.note && <p className="text-xs text-slate-400 mt-0.5">{h.note}</p>}
                   </div>
                   <div className="text-right shrink-0">
