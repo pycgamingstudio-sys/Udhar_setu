@@ -112,6 +112,7 @@ export function openWhatsApp(entry: Entry, shopName: string) {
   if (!entry.phone || entry.phone.length !== 10) return false;
   const days = daysOld(entry.date);
   const msg = buildReminderMessage(shopName, entry.customerName, entry.amount, days);
-  const opened = window.open(whatsappLink(entry.phone, msg), '_blank', 'noopener');
+  const opened = window.open(whatsappLink(entry.phone, msg), '_blank');
+  if (opened) opened.opener = null;
   return opened !== null;
 }
