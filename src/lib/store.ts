@@ -145,7 +145,6 @@ export function addEntry(
     date,
     createdAt: now,
     reminderSentOn: null,
-    payments: (record.payments ?? []).map((payment) => ({ ...payment })),
   };
   next.entries.push(entry);
   return { data: next, entry };
