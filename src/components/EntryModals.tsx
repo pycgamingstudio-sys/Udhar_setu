@@ -55,13 +55,20 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
   const [phone, setPhone] = useState(entry.phone);
   const [note, setNote] = useState(entry.note);
   const [date, setDate] = useState(entry.date);
+  const [error, setError] = useState('');
 
   const save = () => {
     const amt = parseAmountInput(amount);
-    if (amt == null || amt <= 0) return;
+    if (amt == null || amt <= 0 || amt >= 100000 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) {
+      setError('रकम सही लिखें (अधिकतम 2 दशमलव और ₹1,00,000 से कम)।');
+      return;
+    }
+    if (!date || date > todayLocal()) { setError('सही तारीख चुनें।'); return; }
+    if (phone.trim() && !cleanPhone(phone)) { setError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; }
     let next = updateEntry(data, entry.id, { amount: amt, phone: cleanPhone(phone) || entry.phone, note: note.trim(), date });
     const cust = data.customers.find((c) => c.id === entry.customerId);
     if (cust && phone && cleanPhone(phone) !== cust.phone) next = updateCustomerPhone(next, entry.customerId, phone);
+    if (next === data) { setError('एंट्री अपडेट नहीं हो सकी। दोबारा जाँचें।'); return; }
     onCommit(next, 'एंट्री अपडेट हो गई');
     onClose();
   };
@@ -72,6 +79,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
         <LabeledInput label="रकम (₹)" value={amount} onChange={setAmount} inputMode="decimal" />
         <LabeledInput label="मोबाइल नंबर" value={phone} onChange={setPhone} inputMode="tel" placeholder="नया नंबर" />
         <LabeledInput label="नोट" value={note} onChange={setNote} />
+        {error && <p role="alert" className="text-sm text-red-600 font-semibold">{error}</p>}
         <div>
           <label className="text-xs font-semibold text-slate-500 block mb-1">तारीख (Backdated भी चुन सकते हैं)</label>
           <input type="date" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none" />
@@ -87,7 +95,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
   const [amount, setAmount] = useState('');
   const amt = parseAmountInput(amount) ?? 0;
   const remaining = entry.amount - amt;
-  const valid = amt > 0 && amt <= entry.amount;
+  const valid = Number.isFinite(amt) && amt > 0 && amt <= entry.amount && Math.abs(Math.round(amt * 100) - amt * 100) < 0.000001;
 
   return (
     <ModalShell title="पैसा जमा हुआ" onClose={onClose}>
