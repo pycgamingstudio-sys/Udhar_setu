@@ -31,34 +31,39 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
     }
     setResult('checking');
     setMessage('Cashfree से भुगतान की पुष्टि की जा रही है…');
-    const { data, error } = await supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } });
-    if (error) {
-      setResult('error');
-      setMessage('अभी Cashfree से पुष्टि नहीं मिल सकी। कुछ देर बाद दोबारा जाँचें।');
-      return;
-    }
-    if (data?.status === 'paid') {
-      const { data: subscription, error: subscriptionError } = await supabase
-        .from('user_subscriptions')
-        .select('plan,status,current_period_start,current_period_end')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (subscriptionError || !subscription || subscription.status !== 'active' || new Date(subscription.current_period_end).getTime() <= Date.now()) {
+    try {
+      const { data, error } = await supabase.functions.invoke('cashfree-verify-order', { body: { order_id: orderId } });
+      if (error) {
         setResult('error');
-        setMessage('Cashfree ने भुगतान सफल बताया है, लेकिन प्लान स्टेटस अभी sync नहीं हुआ। दोबारा जाँचें; भुगतान फिर से न करें।');
+        setMessage('अभी Cashfree से पुष्टि नहीं मिल सकी। कुछ देर बाद दोबारा जाँचें; भुगतान दोबारा न करें।');
         return;
       }
-      onSubscriptionChange(subscription as Subscription);
-      setResult('paid');
-      setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
-    } else if (data?.status === 'failed' || data?.status === 'cancelled') {
-      setResult('failed');
-      setMessage(data.status === 'cancelled'
-        ? 'भुगतान रद्द हो गया। कोई नया प्लान सक्रिय नहीं किया गया। आप चाहें तो दोबारा कोशिश कर सकते हैं।'
-        : 'भुगतान पूरा नहीं हुआ। कोई नया प्लान सक्रिय नहीं किया गया। आप दोबारा कोशिश कर सकते हैं।');
-    } else {
-      setResult('pending');
-      setMessage('भुगतान की पुष्टि अभी लंबित है। भुगतान दोबारा न करें; कुछ देर बाद स्टेटस जाँचें।');
+      if (data?.status === 'paid') {
+        const { data: subscription, error: subscriptionError } = await supabase
+          .from('user_subscriptions')
+          .select('plan,status,current_period_start,current_period_end')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (subscriptionError || !subscription || subscription.status !== 'active' || new Date(subscription.current_period_end).getTime() <= Date.now()) {
+          setResult('error');
+          setMessage('Cashfree ने भुगतान सफल बताया है, लेकिन प्लान स्टेटस अभी sync नहीं हुआ। दोबारा जाँचें; भुगतान फिर से न करें।');
+          return;
+        }
+        onSubscriptionChange(subscription as Subscription);
+        setResult('paid');
+        setMessage('भुगतान सफल और सत्यापित हो गया। आपका प्लान सक्रिय है।');
+      } else if (data?.status === 'failed' || data?.status === 'cancelled') {
+        setResult('failed');
+        setMessage(data.status === 'cancelled'
+          ? 'भुगतान रद्द हो गया। कोई नया प्लान सक्रिय नहीं किया गया। आप चाहें तो दोबारा कोशिश कर सकते हैं।'
+          : 'भुगतान पूरा नहीं हुआ। कोई नया प्लान सक्रिय नहीं किया गया। आप दोबारा कोशिश कर सकते हैं।');
+      } else {
+        setResult('pending');
+        setMessage('भुगतान की पुष्टि अभी लंबित है। भुगतान दोबारा न करें; कुछ देर बाद स्टेटस जाँचें।');
+      }
+    } catch {
+      setResult('error');
+      setMessage('सर्वर से जवाब नहीं मिला। इंटरनेट जाँचकर स्टेटस दोबारा जाँचें; भुगतान दोबारा न करें।');
     }
   }, [orderId, userId, onSubscriptionChange]);
 
