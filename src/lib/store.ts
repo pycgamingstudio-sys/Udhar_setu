@@ -152,8 +152,13 @@ export function loadData(userId?: string | null): AppData {
   }
 }
 
-export function saveData(data: AppData, userId?: string | null): void {
-  localStorage.setItem(dataKey(userId), JSON.stringify(data));
+export function saveData(data: AppData, userId?: string | null): boolean {
+  try {
+    localStorage.setItem(dataKey(userId), JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function uid(): string {
