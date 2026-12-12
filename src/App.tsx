@@ -212,26 +212,27 @@ export default function App() {
   }, [showToast]);
 
   const handleWhatsApp = (entry: Entry) => {
-    if (!entry.phone || entry.phone.length !== 10) {
+    const phone = cleanPhone(entry.phone);
+    if (!phone) {
       showToast('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)');
       return;
     }
-    const sent = openWhatsApp(entry, data.shopName);
-    if (sent) {
-      const next = { ...data };
-      const target = next.entries.find((e) => e.id === entry.id);
-      if (target) {
-        const today = new Date();
-        target.reminderSentOn = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        setData(next);
-      }
-      showToast('WhatsApp खुल रहा है — मैसेज भेजें');
+    if (!openWhatsApp({ ...entry, phone }, data.shopName)) {
+      showToast('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।');
+      return;
     }
+    const today = todayLocal();
+    setData((current) => ({
+      ...current,
+      entries: current.entries.map((item) => item.id === entry.id ? { ...item, reminderSentOn: today } : item),
+    }));
+    showToast('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।');
   };
 
   const handleCall = (entry: Entry) => {
-    if (!entry.phone) { showToast('फोन नंबर सही नहीं है'); return; }
-    window.location.href = `tel:+91${entry.phone}`;
+    const phone = cleanPhone(entry.phone);
+    if (!phone) { showToast('फोन नंबर सही नहीं है'); return; }
+    window.location.href = `tel:+91${phone}`;
   };
 
   const handleReopen = (historyId: string) => {
