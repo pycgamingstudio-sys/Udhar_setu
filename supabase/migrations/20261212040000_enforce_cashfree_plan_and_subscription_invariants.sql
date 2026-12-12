@@ -1,4 +1,7 @@
-do $$
+-- This trigger-only SECURITY DEFINER function must not be callable through the public Data API.
+revoke all on function public.start_udhar_setu_trial() from public, anon, authenticated;
+
+do $
 begin
   if not exists (
     select 1 from pg_constraint
