@@ -34,7 +34,7 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
       <div className="flex items-center gap-1.5 mt-1">
         {entry.reminderSentOn && (
           <span className="text-[10px] text-green-700 bg-green-100 rounded-full px-2 py-0.5 flex items-center gap-1 font-semibold">
-            <CheckCheck size={11} /> रिमाइंडर भेजा
+            <CheckCheck size={11} /> रिमाइंडर खोला
           </span>
         )}
         {daysOld(entry.date) >= 1 && daysOld(entry.date) <= 4 && (
@@ -112,6 +112,6 @@ export function openWhatsApp(entry: Entry, shopName: string) {
   if (!entry.phone || entry.phone.length !== 10) return false;
   const days = daysOld(entry.date);
   const msg = buildReminderMessage(shopName, entry.customerName, entry.amount, days);
-  window.open(whatsappLink(entry.phone, msg), '_blank', 'noopener');
-  return true;
+  const opened = window.open(whatsappLink(entry.phone, msg), '_blank', 'noopener');
+  return opened !== null;
 }
