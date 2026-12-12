@@ -1,3 +1,17 @@
+-- Prevent one Cashfree session or payment order from being attached to multiple records.
+create unique index if not exists cashfree_orders_payment_session_id_uidx
+  on public.cashfree_orders (payment_session_id)
+  where payment_session_id is not null;
+
+create index if not exists cashfree_orders_pending_user_recent_idx
+  on public.cashfree_orders (user_id, created_at desc)
+  where status = 'PENDING';
+
+create unique index if not exists user_subscriptions_cashfree_order_id_uidx
+  on public.user_subscriptions (cashfree_order_id);
+
+drop index if exists public.user_subscriptions_cashfree_order_id_idx;
+
 -- This trigger-only SECURITY DEFINER function must not be callable through the public Data API.
 revoke all on function public.start_udhar_setu_trial() from public, anon, authenticated;
 
