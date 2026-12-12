@@ -12,7 +12,7 @@ begin
   if coalesce(jsonb_typeof(p_payment->'id'), 'null') <> 'string' or nullif(btrim(p_payment->>'id'), '') is null then return false; end if;
   if coalesce(jsonb_typeof(p_payment->'amount'), 'null') <> 'number' then return false; end if;
   v_amount := (p_payment->>'amount')::numeric;
-  if v_amount <= 0 then return false; end if;
+  if v_amount <= 0 or v_amount <> round(v_amount, 2) then return false; end if;
   if coalesce(jsonb_typeof(p_payment->'paidAt'), 'null') <> 'string' then return false; end if;
   perform (p_payment->>'paidAt')::timestamptz;
   return true;
@@ -44,7 +44,7 @@ begin
   if coalesce(jsonb_typeof(p_record->'note'), 'null') <> 'string' then return false; end if;
   if coalesce(jsonb_typeof(p_record->'takenDate'), 'null') <> 'string' then return false; end if;
   if (p_record->>'takenDate') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then return false; end if;
-  if (p_record->>'takenDate')::date > current_date then return false; end if;
+  if (p_record->>'takenDate')::date > (now() at time zone 'Asia/Kolkata')::date then return false; end if;
   if not (p_record ? 'settledDate') or coalesce(jsonb_typeof(p_record->'settledDate'), 'null') not in ('null', 'string') then return false; end if;
   if jsonb_typeof(p_record->'settledDate') = 'string' then perform (p_record->>'settledDate')::timestamptz; end if;
   if not (p_record ? 'daysTaken') or coalesce(jsonb_typeof(p_record->'daysTaken'), 'null') not in ('null', 'number') then return false; end if;
@@ -102,12 +102,12 @@ begin
     if coalesce(jsonb_typeof(v_entry), 'null') <> 'object' or coalesce(jsonb_typeof(v_entry->'id'), 'null') <> 'string' or nullif(btrim(v_entry->>'id'), '') is null or coalesce(jsonb_typeof(v_entry->'customerId'), 'null') <> 'string' or nullif(btrim(v_entry->>'customerId'), '') is null or coalesce(jsonb_typeof(v_entry->'customerName'), 'null') <> 'string' or nullif(btrim(v_entry->>'customerName'), '') is null or coalesce(jsonb_typeof(v_entry->'phone'), 'null') <> 'string' or ((v_entry->>'phone') <> '' and (v_entry->>'phone') !~ '^[6-9][0-9]{9}$') or coalesce(jsonb_typeof(v_entry->'amount'), 'null') <> 'number' or coalesce(jsonb_typeof(v_entry->'note'), 'null') <> 'string' then raise exception 'Invalid ledger entry.' using errcode = '22023'; end if;
     v_amount := (v_entry->>'amount')::numeric;
     if v_amount <= 0 then raise exception 'Entry amount must be positive.' using errcode = '22023'; end if;
-    if coalesce(jsonb_typeof(v_entry->'date'), 'null') <> 'string' or (v_entry->>'date') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or (v_entry->>'date')::date > current_date then raise exception 'Entry date must be a valid date no later than today.' using errcode = '22023'; end if;
+    if coalesce(jsonb_typeof(v_entry->'date'), 'null') <> 'string' or (v_entry->>'date') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or (v_entry->>'date')::date > (now() at time zone 'Asia/Kolkata')::date then raise exception 'Entry date must be a valid date no later than today.' using errcode = '22023'; end if;
     if coalesce(jsonb_typeof(v_entry->'createdAt'), 'null') <> 'string' then raise exception 'Invalid entry timestamp.' using errcode = '22023'; end if;
     perform (v_entry->>'createdAt')::timestamptz;
     if v_entry ? 'reminderSentOn' and coalesce(jsonb_typeof(v_entry->'reminderSentOn'), 'null') not in ('null', 'string') then raise exception 'Invalid reminder date.' using errcode = '22023'; end if;
     if jsonb_typeof(v_entry->'reminderSentOn') = 'string' then
-      if (v_entry->>'reminderSentOn') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or (v_entry->>'reminderSentOn')::date > current_date then raise exception 'Reminder date cannot be invalid or in the future.' using errcode = '22023'; end if;
+      if (v_entry->>'reminderSentOn') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or (v_entry->>'reminderSentOn')::date > (now() at time zone 'Asia/Kolkata')::date then raise exception 'Reminder date cannot be invalid or in the future.' using errcode = '22023'; end if;
     end if;
     if not exists (select 1 from jsonb_array_elements(p_data->'customers') as c(value) where value->>'id' = v_entry->>'customerId') then raise exception 'Entry references a missing customer.' using errcode = '22023'; end if;
     v_payments := coalesce(v_entry->'payments', '[]'::jsonb);
