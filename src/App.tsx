@@ -320,7 +320,7 @@ export default function App() {
     const [y, m, d] = e.date.split('-').map(Number);
     const taken = new Date(y, m - 1, d);
     const now = new Date();
-    return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) > 4;
+    return Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - taken.getTime()) / 86400000) >= 4;
   }).length, [data.entries, todayKey]);
 
   return (
