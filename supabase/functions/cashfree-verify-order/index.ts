@@ -85,17 +85,18 @@ Deno.serve(async (req: Request) => {
       if (completeError) throw new Error("Could not activate subscription.");
       return json({ status: "paid" }, 200, origin);
     }
-    const failed = Array.isArray(payments) && payments.some((p) =>
-      ["FAILED", "USER_DROPPED", "CANCELLED"].includes(String(p.payment_status))
-    );
-    if (failed || ["EXPIRED", "TERMINATED"].includes(String(order.order_status))) {
+    const paymentStatuses = Array.isArray(payments) ? payments.map((payment) => String(payment.payment_status)) : [];
+    const cancelled = paymentStatuses.includes("CANCELLED") || ["TERMINATED"].includes(String(order.order_status));
+    const failed = paymentStatuses.some((status) => ["FAILED", "USER_DROPPED"].includes(status)) ||
+      ["EXPIRED"].includes(String(order.order_status));
+    if (cancelled || failed) {
       const { error: updateError } = await admin.from("cashfree_orders").update({
-        status: "FAILED",
-        cf_order_status: String(order.order_status ?? "FAILED"),
+        status: cancelled ? "CANCELLED" : "FAILED",
+        cf_order_status: String(order.order_status ?? (cancelled ? "CANCELLED" : "FAILED")),
         updated_at: new Date().toISOString(),
       }).eq("order_id", orderId).neq("status", "PAID");
       if (updateError) throw new Error("Could not save failed payment status.");
-      return json({ status: "failed" }, 200, origin);
+      return json({ status: cancelled ? "cancelled" : "failed" }, 200, origin);
     }
     return json({ status: "pending" }, 200, origin);
   } catch (error) {
