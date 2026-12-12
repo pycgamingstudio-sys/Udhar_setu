@@ -20,7 +20,7 @@ function normalizePayments(value: unknown, strict: boolean): PaymentRecord[] | n
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) return strict ? null : [];
   const valid = value.filter((item): item is Record<string, unknown> => isRecord(item) &&
-    typeof item.id === 'string' && typeof item.amount === 'number' &&
+    typeof item.id === 'string' && item.id.length > 0 && typeof item.amount === 'number' &&
     Number.isFinite(item.amount) && item.amount > 0 && hasMaxTwoDecimals(item.amount) && typeof item.paidAt === 'string' &&
     (!strict || Number.isFinite(Date.parse(item.paidAt)))
   );
@@ -125,6 +125,17 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
   }
   const history = normalizeHistory(value.history, strict);
   if (history === null) return null;
+  if (strict) {
+    const paymentIds = new Set<string>();
+    const allPayments = [
+      ...entries.flatMap((entry) => entry.payments ?? []),
+      ...history.flatMap((record) => record.payments ?? []),
+    ];
+    for (const payment of allPayments) {
+      if (paymentIds.has(payment.id)) return null;
+      paymentIds.add(payment.id);
+    }
+  }
   const knownCustomerIds = new Set(customers.map((customer) => customer.id));
   for (const entry of entries) {
     if (!knownCustomerIds.has(entry.customerId)) {
