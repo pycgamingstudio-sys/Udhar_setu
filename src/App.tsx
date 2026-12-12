@@ -135,13 +135,12 @@ export default function App() {
       } catch {
         if (!active || generation !== authGeneration) return;
         const cachedAccess = readCachedAccess(user.id);
-        if (cachedAccess) {
+        if (cachedAccess && cachedAccess.kind !== 'expired') {
           setAccess(cachedAccess);
-          if (cachedAccess.kind === 'expired') setShowPricing(true);
           setToast({ message: 'इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।' });
         } else {
           setAccess({ kind: 'unavailable' });
-          setToast({ message: 'प्लान की स्थिति नहीं मिल सकी। इंटरनेट जाँचकर दोबारा कोशिश करें।' });
+          setToast({ message: 'प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।' });
         }
         window.setTimeout(() => setToast(null), 4000);
       }
