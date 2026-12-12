@@ -32,28 +32,48 @@ declare global {
 function loadCashfreeSdk() {
   return new Promise<void>((resolve, reject) => {
     if (window.Cashfree) return resolve();
-    const existing = document.querySelector<HTMLScriptElement>('script[data-cashfree-sdk]');
-    if (existing?.dataset.failed === 'true') existing.remove();
-    else if (existing) {
-      if (existing.dataset.loaded === 'true') return resolve();
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Cashfree checkout SDK लोड नहीं हुआ।')), { once: true });
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
-    script.async = true;
-    script.dataset.cashfreeSdk = 'true';
-    script.onload = () => {
-      script.dataset.loaded = 'true';
-      resolve();
-    };
-    script.onerror = () => {
-      script.dataset.failed = 'true';
+
+    let script = document.querySelector<HTMLScriptElement>('script[data-cashfree-sdk]');
+    if (script?.dataset.failed === 'true' || (script?.dataset.loaded === 'true' && !window.Cashfree)) {
       script.remove();
-      reject(new Error('Cashfree checkout SDK लोड नहीं हुआ।'));
+      script = null;
+    }
+    if (!script) {
+      script = document.createElement('script');
+      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+      script.async = true;
+      script.dataset.cashfreeSdk = 'true';
+    }
+
+    let settled = false;
+    let timeoutId = 0;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeoutId);
+      script?.removeEventListener('load', onLoad);
+      script?.removeEventListener('error', onError);
+      if (error) reject(error);
+      else if (window.Cashfree) resolve();
+      else reject(new Error('Cashfree SDK लोड हुआ, लेकिन checkout उपलब्ध नहीं है।'));
     };
-    document.head.appendChild(script);
+    const onLoad = () => {
+      if (script) script.dataset.loaded = 'true';
+      finish();
+    };
+    const onError = () => {
+      if (script) script.dataset.failed = 'true';
+      script?.remove();
+      finish(new Error('Cashfree checkout SDK लोड नहीं हुआ। इंटरनेट जाँचकर दोबारा कोशिश करें।'));
+    };
+    timeoutId = window.setTimeout(() => {
+      script?.remove();
+      finish(new Error('Cashfree SDK लोड होने में समय लग रहा है। इंटरनेट जाँचकर दोबारा कोशिश करें।'));
+    }, 15000);
+
+    script.addEventListener('load', onLoad, { once: true });
+    script.addEventListener('error', onError, { once: true });
+    if (!script.isConnected) document.head.appendChild(script);
   });
 }
 

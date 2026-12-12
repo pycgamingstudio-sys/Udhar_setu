@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X, Store, Phone } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
 import { cleanPhone } from '@/lib/format';
@@ -75,6 +75,20 @@ export default function App() {
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileError, setProfileError] = useState('');
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((message: string, undo?: () => void) => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    setToast({ message, undo });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, undo ? 6000 : 3000);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -109,8 +123,7 @@ export default function App() {
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
           setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
           setProfilePhone(local.shopPhone ?? '');
-          setToast({ message: 'क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।' });
-          window.setTimeout(() => setToast(null), 4000);
+          showToast('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।');
         }
       }
  
@@ -137,12 +150,11 @@ export default function App() {
         const cachedAccess = readCachedAccess(user.id);
         if (cachedAccess && cachedAccess.kind !== 'expired') {
           setAccess(cachedAccess);
-          setToast({ message: 'इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।' });
+          showToast('इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।');
         } else {
           setAccess({ kind: 'unavailable' });
-          setToast({ message: 'प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।' });
+          showToast('प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।');
         }
-        window.setTimeout(() => setToast(null), 4000);
       }
       if (active && generation === authGeneration) setAuthReady(true);
     };
@@ -185,15 +197,13 @@ export default function App() {
   useEffect(() => {
     if (!authReady) return;
     if (!saveData(data, userId)) {
-      setToast({ message: 'इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।' });
-      window.setTimeout(() => setToast(null), 4000);
+      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
     }
     if (!userId || !cloudReady) return;
 
     const syncCloud = () => {
       void saveCloudData(userId, data).catch(() => {
-        setToast({ message: 'क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।' });
-        window.setTimeout(() => setToast(null), 4000);
+        showToast('क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।');
       });
     };
     const timer = window.setTimeout(syncCloud, 450);
@@ -219,8 +229,7 @@ export default function App() {
           if (remoteRaw) {
             const remote = normalizeAppData(remoteRaw);
             if (!remote) {
-              setToast({ message: 'क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।' });
-              window.setTimeout(() => setToast(null), 4000);
+              showToast('क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।');
               return;
             }
             setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
@@ -256,11 +265,6 @@ export default function App() {
     }, Math.max(0, remaining));
     return () => window.clearTimeout(timer);
   }, [userId, access.kind, access.endsAt]);
-
-  const showToast = useCallback((message: string, undo?: () => void) => {
-    setToast({ message, undo });
-    setTimeout(() => setToast(null), undo ? 6000 : 3000);
-  }, []);
 
   const commit = useCallback((next: AppData, message: string): boolean => {
     if (!saveData(next, userId)) {
