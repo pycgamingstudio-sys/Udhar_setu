@@ -20,6 +20,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "*";
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
+  if (Number(req.headers.get("content-length") ?? 0) > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -56,8 +57,17 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
     if (authError || !authData.user) return json({ error: "Your session is invalid. Please sign in again." }, 401, origin);
 
-    const body = await req.json();
-    const plan = body?.plan;
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 16 * 1024) return json({ error: "Request body is too large." }, 413, origin);
+    let body: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json({ error: "Invalid request body." }, 400, origin);
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return json({ error: "Invalid JSON body." }, 400, origin);
+    }
+    const plan = body.plan;
     if (plan !== "monthly" && plan !== "yearly") return json({ error: "Choose a valid plan." }, 400, origin);
 
     const { data: profileRow, error: profileError } = await admin
