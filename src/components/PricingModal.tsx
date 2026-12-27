@@ -96,7 +96,9 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
       supabase.from('user_trials').select('ends_at').eq('user_id', userId).maybeSingle(),
     ]).then(([slot, trial]) => {
       if (cancelled) return;
-      if (!slot.error && !trial.error) {
+      if (slot.error || trial.error) {
+        setMessage('ऑफर की स्थिति नहीं मिली। प्राइसिंग बंद करके दोबारा खोलें।');
+      } else {
         setFounder(Boolean(slot.data && trial.data && new Date(trial.data.ends_at).getTime() <= Date.now()));
         setOfferReady(true);
       }
