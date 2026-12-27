@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useRef, useState } from 'react';
 import { Download, Upload, Database, Trash2, Smartphone, Store } from 'lucide-react';
 import type { AppData } from '@/types';
@@ -69,7 +70,7 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
   return (
     <div className="space-y-4">
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 mb-3">भाषा / Language</h3>
+        <h3 className="font-bold text-slate-900 mb-3">{tr(tr("भाषा / Language"))}</h3>
         <div className="flex gap-2">
           {(['hi', 'en'] as const).map((language) => (
             <button key={language} type="button" aria-pressed={(data.language ?? 'hi') === language}
@@ -81,19 +82,19 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
         </div>
       </div>
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Store size={18} className="text-blue-700" /> दुकान का नाम</h3>
+        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Store size={18} className="text-blue-700" /> {tr(tr("दुकान का नाम"))}</h3>
         <input
           value={shopName}
           onChange={(e) => onShopName(e.target.value)}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none"
           maxLength={60}
-          placeholder="मेरी दुकान"
+          placeholder={tr(tr("मेरी दुकान"))}
         />
-        <p className="text-xs text-slate-500 mt-1">WhatsApp रिमाइंडर मैसेज में यही नाम जाएगा।</p>
+        <p className="text-xs text-slate-500 mt-1">{tr(tr("WhatsApp रिमाइंडर मैसेज में यही नाम जाएगा।"))}</p>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-1"><Database size={18} className="text-blue-700" /> बैकअप और रिस्टोर</h3>
+        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-1"><Database size={18} className="text-blue-700" /> {tr(tr("बैकअप और रिस्टोर"))}</h3>
         <p className="text-xs text-slate-500 mb-3">डेटा इस फोन में ऑफलाइन उपयोग के लिए सेव रहता है। Google से साइन इन होने पर यह Supabase क्लाउड में भी सिंक होता है (इंटरनेट और सफल सिंक आवश्यक)। JSON बैकअप अलग से डाउनलोड करके सुरक्षित रखें।</p>
         <div className="flex gap-2">
           <button onClick={exportBackup} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-blue-700 text-white font-bold text-sm active:scale-[0.98] transition">
@@ -107,18 +108,18 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
         {importMsg && <p role="status" className="text-sm text-slate-700 font-semibold mt-2">{importMsg}</p>}
         {pendingRestore && (
           <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3">
-            <p className="text-sm font-bold text-amber-900">मौजूदा हिसाब बदल जाएगा</p>
+            <p className="text-sm font-bold text-amber-900">{tr(tr("मौजूदा हिसाब बदल जाएगा"))}</p>
             <p className="mt-1 text-xs text-amber-800">पुष्टि करने पर इस डिवाइस का मौजूदा डेटा चुने गए बैकअप से बदल जाएगा। पहले जरूरत हो तो “बैकअप लें” से वर्तमान डेटा सुरक्षित कर लें।</p>
             <div className="mt-3 flex gap-2">
-              <button onClick={() => { setPendingRestore(null); setImportMsg('रिस्टोर रद्द कर दिया गया।'); }} className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">रद्द करें</button>
-              <button onClick={confirmRestore} className="flex-1 rounded-xl bg-amber-700 px-3 py-2 text-sm font-bold text-white">हिसाब बदलकर रिस्टोर करें</button>
+              <button onClick={() => { setPendingRestore(null); setImportMsg('रिस्टोर रद्द कर दिया गया।'); }} className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700">{tr(tr("रद्द करें"))}</button>
+              <button onClick={confirmRestore} className="flex-1 rounded-xl bg-amber-700 px-3 py-2 text-sm font-bold text-white">{tr(tr("हिसाब बदलकर रिस्टोर करें"))}</button>
             </div>
           </div>
         )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Smartphone size={18} className="text-blue-700" /> ऐप इंस्टॉल करें (PWA)</h3>
+        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Smartphone size={18} className="text-blue-700" /> {tr(tr("ऐप इंस्टॉल करें (PWA)"))}</h3>
         <ol className="text-sm text-slate-600 space-y-1.5 list-decimal list-inside leading-relaxed">
           <li>फोन के ब्राउज़र (Chrome) में यह साइट खोलें</li>
           <li>ऊपर दाईं तरफ तीन बिंदु (⋮) दबाएं</li>
@@ -128,14 +129,14 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
       </div>
 
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
-        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Trash2 size={18} className="text-red-700" /> डेटा साफ करें</h3>
+        <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Trash2 size={18} className="text-red-700" /> {tr(tr("डेटा साफ करें"))}</h3>
         <button
           onClick={handleClear}
           className={`w-full py-3 rounded-2xl font-bold text-sm active:scale-[0.98] transition ${
             confirmClear === 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-red-600 text-white'
           }`}
         >
-          {confirmClear === 0 ? 'सारा डेटा साफ करें' : 'पक्का? फिर दबाएं'}
+          {confirmClear === 0 ? tr("सारा डेटा साफ करें") : tr("पक्का? फिर दबाएं")}
         </button>
         {confirmClear === 1 && <p className="text-xs text-red-600 font-semibold mt-2">ध्यान दें: सारा हिसाब मिट जाएगा। दोबारा दबाने पर साफ हो जाएगा।</p>}
       </div>
