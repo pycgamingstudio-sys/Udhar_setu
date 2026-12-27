@@ -74,6 +74,7 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
+  const [profileLanguage, setProfileLanguage] = useState<'hi' | 'en'>('hi');
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -398,8 +399,19 @@ export default function App() {
             <label className="block text-sm font-semibold text-slate-700">मोबाइल नंबर
               <div className="mt-1 flex items-center gap-2 border border-slate-300 rounded-2xl px-4"><Phone size={18} className="text-slate-400" /><span className="text-slate-500">+91</span><input value={profilePhone} onChange={(e) => setProfilePhone(e.target.value.replace(/\\D/g, '').slice(0, 10))} inputMode="numeric" maxLength={10} placeholder="10 अंकों का नंबर" className="w-full py-3 outline-none font-normal" /></div>
             </label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-700">भाषा / Language</legend>
+              <div className="flex gap-2">
+                {(['hi', 'en'] as const).map((lang) => (
+                  <button key={lang} type="button" aria-pressed={profileLanguage === lang} onClick={() => setProfileLanguage(lang)}
+                    className={`flex-1 rounded-xl border px-4 py-3 font-semibold ${profileLanguage === lang ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-300'}`}>
+                    {lang === 'hi' ? 'हिंदी' : 'English'}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             {profileError && <p role="alert" className="text-sm text-red-600">{profileError}</p>}
-            <button onClick={() => { const phone = cleanPhone(profilePhone); if (!profileName.trim()) { setProfileError('दुकान का नाम लिखें।'); return; } if (phone.length !== 10) { setProfileError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; } commit({ ...data, shopName: profileName.trim(), shopPhone: phone }, 'दुकान की प्रोफाइल सेव हो गई'); setProfileError(''); }} className="w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold">सेव करें और आगे बढ़ें</button>
+            <button onClick={() => { const phone = cleanPhone(profilePhone); if (!profileName.trim()) { setProfileError('दुकान का नाम लिखें।'); return; } if (phone.length !== 10) { setProfileError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; } commit({ ...data, shopName: profileName.trim(), shopPhone: phone, language: profileLanguage }, profileLanguage === 'en' ? 'Shop profile saved' : 'दुकान की प्रोफाइल सेव हो गई'); setProfileError(''); }} className="w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold">सेव करें और आगे बढ़ें</button>
           </div>
         ) : (
           <>
