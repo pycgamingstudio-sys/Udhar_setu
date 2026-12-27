@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useState, useRef, useEffect } from 'react';
 import { Plus, CalendarDays, AlertTriangle } from 'lucide-react';
 import type { AppData, Customer } from '@/types';
@@ -48,9 +49,9 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
   const submit = () => {
     if (busy) return;
     const amt = parseAmountInput(amount);
-    if (!name.trim()) { setError('ग्राहक का नाम लिखें'); return; }
-    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) { setError('सही रकम लिखें (0 या माइनस नहीं, अधिकतम 2 दशमलव)'); return; }
-    if (amt >= 100000) { setError('इतनी बड़ी रकम? फिर से जांचें'); return; }
+    if (!name.trim()) { setError(tr("ग्राहक का नाम लिखें")); return; }
+    if (amt == null || amt <= 0 || Math.abs(Math.round(amt * 100) - amt * 100) >= 0.000001) { setError(tr("सही रकम लिखें (0 या माइनस नहीं, अधिकतम 2 दशमलव)")); return; }
+    if (amt >= 100000) { setError(tr("इतनी बड़ी रकम? फिर से जांचें")); return; }
 
     setBusy(true);
     setError('');
@@ -59,13 +60,13 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     try {
       result = addEntry(data, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'एंट्री सेव नहीं हो सकी।');
+      setError(cause instanceof Error ? cause.message : tr("एंट्री सेव नहीं हो सकी।"));
       setBusy(false);
       return;
     }
     const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
     if (onCommit(result.data, label) === false) {
-      setError('एंट्री सेव नहीं हुई। जगह खाली करके दोबारा कोशिश करें।');
+      setError(tr("एंट्री सेव नहीं हुई। जगह खाली करके दोबारा कोशिश करें।"));
       setBusy(false);
       return;
     }
@@ -102,7 +103,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
             value={name}
             onChange={(e) => { const value = e.target.value; setName(value); if (selected && value.trim().toLocaleLowerCase() !== selected.name.toLocaleLowerCase()) setSelected(null); setError(''); }}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); amountRef.current?.focus(); } }}
-            placeholder="ग्राहक का नाम (आवाज़ से टाइप भी कर सकते हैं)"
+            placeholder={tr(tr("ग्राहक का नाम (आवाज़ से टाइप भी कर सकते हैं)"))}
             className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
             autoComplete="off"
             maxLength={80}
@@ -116,7 +117,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
           value={amount}
           onChange={(e) => { setAmount(e.target.value); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); phoneRef.current?.focus(); } }}
-          placeholder="रकम (₹)"
+          placeholder={tr(tr("रकम (₹)"))}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-lg font-bold focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
           inputMode="decimal"
           type="text"
@@ -131,14 +132,14 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
           value={phone}
           onChange={(e) => { const value = e.target.value; setPhone(value); if (selected && cleanPhone(value) !== selected.phone) setSelected(null); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); noteRef.current?.focus(); } }}
-          placeholder="मोबाइल नंबर (optional — न हो तो छोड़ दें)"
+          placeholder={tr(tr("मोबाइल नंबर (optional — न हो तो छोड़ दें)"))}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
           inputMode="tel"
           type="tel"
           autoComplete="off"
         />
         {phone && cleanPhone(phone) === '' && (
-          <p className="text-xs text-orange-600 -mt-1 px-1">नंबर पूरा नहीं लग रहा — फिर भी सेव कर सकते हैं</p>
+          <p className="text-xs text-orange-600 -mt-1 px-1">{tr(tr("नंबर पूरा नहीं लग रहा — फिर भी सेव कर सकते हैं"))}</p>
         )}
 
         <input
@@ -146,7 +147,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
-          placeholder="सामान / नोट (optional)"
+          placeholder={tr(tr("सामान / नोट (optional)"))}
           className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none"
           autoComplete="off"
         />
@@ -179,7 +180,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
             className={`px-4 rounded-2xl border font-semibold text-sm transition ${
               backdated ? 'bg-blue-50 border-blue-600 text-blue-700' : 'border-slate-300 text-slate-600'
             }`}
-            title="पुरानी तारीख की एंट्री"
+            title={tr(tr("पुरानी तारीख की एंट्री"))}
           >
             <CalendarDays size={18} />
           </button>
