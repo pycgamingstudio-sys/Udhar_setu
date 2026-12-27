@@ -118,7 +118,7 @@ export default function App() {
         if (active && generation === authGeneration) {
           const loaded = cloudData ?? loadData(user.id);
           setData({ ...loaded, shopPhone: loaded.shopPhone ?? '' });
-          setProfileName(loaded.shopName === tr("मेरी दुकान") ? '' : loaded.shopName);
+          setProfileName(loaded.shopName === 'मेरी दुकान' ? '' : loaded.shopName);
           setProfilePhone(loaded.shopPhone ?? '');
           setCloudReady(true);
         }
@@ -126,7 +126,7 @@ export default function App() {
         if (active && generation === authGeneration) {
           const local = loadData(user.id);
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
-          setProfileName(local.shopName === tr("मेरी दुकान") ? '' : local.shopName);
+          setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
           setProfilePhone(local.shopPhone ?? '');
           showToast('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।');
         }
