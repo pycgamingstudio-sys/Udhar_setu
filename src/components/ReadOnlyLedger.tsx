@@ -19,7 +19,9 @@ export default function ReadOnlyLedger({ data }: { data: AppData }) {
         {data.entries.map(e => (
           <div key={e.id} className="border-t border-slate-100 mt-3 pt-3">
             <p className="font-semibold">{e.customerName} · {formatRupee(e.amount)}</p>
-            <p className="text-sm text-slate-600">{e.phone} · {e.date}</p>
+            <p className="text-sm text-slate-600">{e.phone || 'फोन नहीं'} · {e.date}</p>
+            {e.note && <p className="text-sm text-slate-600">{e.note}</p>}
+            {e.payments?.map(p => <p key={p.id} className="text-sm text-slate-600">जमा: {formatRupee(p.amount)} · {new Date(p.paidAt).toLocaleDateString('hi-IN')}</p>)}
           </div>
         ))}
       </section>
@@ -29,6 +31,9 @@ export default function ReadOnlyLedger({ data }: { data: AppData }) {
         {data.history.map(h => (
           <div key={h.id} className="border-t border-slate-100 mt-3 pt-3">
             <p className="font-semibold">{h.customerName || 'ग्राहक'} · {h.kind === 'cancelled-deleted' ? 'कैंसिल' : formatRupee(h.settledAmount)}</p>
+            <p className="text-sm text-slate-600">{h.phone || ''} · उधार: {formatRupee(h.amount)} · {h.takenDate}</p>
+            {h.note && <p className="text-sm text-slate-600">{h.note}</p>}
+            {h.payments?.map(p => <p key={p.id} className="text-sm text-slate-600">जमा: {formatRupee(p.amount)} · {new Date(p.paidAt).toLocaleDateString('hi-IN')}</p>)}
             <p className="text-sm text-slate-600">{h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN') : ''}</p>
           </div>
         ))}
