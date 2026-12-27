@@ -31,7 +31,7 @@ export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: Bas
         <button
           onClick={() => {
             const next = deleteMode ? deleteEntry(data, entry.id) : cancelEntry(data, entry.id);
-            if (onCommit(next, deleteMode ? "गलत एंट्री हटाई गई" : "एंट्री कैंसिल हुई") === false) return;
+            if (onCommit(next, deleteMode ? tr("गलत एंट्री हटाई गई") : tr("एंट्री कैंसिल हुई")) === false) return;
             onClose();
             if (!deleteMode) onCancelled();
           }}
@@ -68,7 +68,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
     const cust = data.customers.find((c) => c.id === entry.customerId);
     if (cust && cleanPhone(phone) !== cust.phone) next = updateCustomerPhone(next, entry.customerId, phone);
     if (next === data) { setError(tr("एंट्री अपडेट नहीं हो सकी। दोबारा जाँचें।")); return; }
-    if (onCommit(next, 'एंट्री अपडेट हो गई') === false) { setError('डिवाइस में जगह नहीं है; एंट्री सेव नहीं हुई।'); return; }
+    if (onCommit(next, tr("एंट्री अपडेट हो गई")) === false) { setError(tr("डिवाइस में जगह नहीं है; एंट्री सेव नहीं हुई।")); return; }
     onClose();
   };
 
@@ -104,7 +104,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
       <LabeledInput label=tr("जमा रकम (₹)") value={amount} onChange={setAmount} inputMode="decimal" autoFocus />
       {amt > 0 && (
         <p className={`text-sm mt-2 font-semibold ${remaining <= 0 ? 'text-green-700' : 'text-slate-600'}`}>
-          {remaining <= 0 ? 'पूरा हिसाब चुक! ✅' : `बाकी रहेगा: ${formatRupee(remaining)}`}
+          {remaining <= 0 ? tr("पूरा हिसाब चुक! ✅") : `बाकी रहेगा: ${formatRupee(remaining)}`}
         </p>
       )}
       <div className="flex gap-2 mt-4">
