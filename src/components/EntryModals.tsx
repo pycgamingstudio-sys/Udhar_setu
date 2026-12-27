@@ -12,40 +12,38 @@ interface BaseProps {
 }
 
 export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: BaseProps & { onCancelled: () => void }) {
-  const [text, setText] = useState('');
-  const ok = text.trim().toUpperCase() === 'YES';
+  const [deleteMode, setDeleteMode] = useState(false);
   return (
-    <ModalShell title="उधार कैंसिल करें?" onClose={onClose}>
+    <ModalShell title={deleteMode ? "गलत एंट्री हटाएँ?" : "उधार कैंसिल करें?"} onClose={onClose}>
       <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-800 mb-4 flex items-start gap-2">
         <AlertTriangle size={18} className="shrink-0 mt-0.5" />
         <span>
-          <b>{entry.customerName}</b> का {formatRupee(entry.amount)} उधार कैंसिलेशन हिस्ट्री में चला जाएगा (चुकाया हुआ माना जाएगा)।
+          <b>{entry.customerName}</b> · {formatRupee(entry.amount)} बाकी
+          <br />
+          {deleteMode
+            ? "यह एंट्री पूरी तरह हट जाएगी और हिस्ट्री में नहीं जाएगी। पहले जमा हुए पैसे का रिकॉर्ड भी हट जाएगा।"
+            : "कैंसिल करने पर बाकी उधार चुकाया हुआ मानकर हिस्ट्री में जाएगा। पैसे मिले हों तो वापस जाकर टिक बटन इस्तेमाल करें।"}
         </span>
       </div>
-      <label className="text-sm font-semibold text-slate-700 block mb-1">पुष्टि के लिए YES टाइप करें</label>
-      <input
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="YES"
-        autoFocus
-        className="w-full border-2 border-slate-300 rounded-2xl px-4 py-3 text-lg font-bold focus:ring-2 focus:ring-red-500 outline-none mb-4"
-      />
       <div className="flex gap-2">
-        <button onClick={onClose} className="flex-1 py-3 rounded-2xl border border-slate-300 font-semibold text-slate-600">रद्द करें</button>
+        <button onClick={deleteMode ? () => setDeleteMode(false) : onClose} className="flex-1 py-3 rounded-2xl border border-slate-300 font-semibold text-slate-600">वापस</button>
         <button
-          onClick={() => { if (onCommit(cancelEntry(data, entry.id), `${formatRupee(entry.amount)} कैंसिल हुआ`) === false) return; onClose(); onCancelled(); }}
-          disabled={!ok}
-          className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
+          onClick={() => {
+            const next = deleteMode ? deleteEntry(data, entry.id) : cancelEntry(data, entry.id);
+            if (onCommit(next, deleteMode ? "गलत एंट्री हटाई गई" : "एंट्री कैंसिल हुई") === false) return;
+            onClose();
+            if (!deleteMode) onCancelled();
+          }}
+          className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold active:scale-[0.98] transition"
         >
-          कैंसिल करें
+          {deleteMode ? "हाँ, एंट्री हटाएँ" : "हाँ, कैंसिल करें"}
         </button>
       </div>
-      <button
-        onClick={() => { if (onCommit(deleteEntry(data, entry.id), `${formatRupee(entry.amount)} की गलत एंट्री हटाई गई`) === false) return; onClose(); }}
-        className="w-full mt-3 text-sm text-slate-500 underline underline-offset-2"
-      >
-        यह गलती से बनी एंट्री है — पूरी डिलीट करें (हिस्ट्री में नहीं जाएगी)
-      </button>
+      {!deleteMode && (
+        <button onClick={() => setDeleteMode(true)} className="w-full mt-3 text-sm text-slate-500 underline underline-offset-2">
+          गलती से बनी एंट्री हटाएँ
+        </button>
+      )}
     </ModalShell>
   );
 }
