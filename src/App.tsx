@@ -26,7 +26,7 @@ type AccessState = {
   kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable';
   startedAt?: string;
   endsAt?: string;
-  plan?: 'monthly' | 'yearly';
+  plan?: 'monthly' | 'yearly' | 'lifetime';
 };
 
 const accessCacheKey = (userId: string) => `udhar-setu-access-v1:${userId}`;
@@ -39,7 +39,7 @@ function readCachedAccess(userId: string): AccessState | null {
     if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind)) return null;
     if (cached.kind === 'expired') return cached;
     if (!cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
-    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly') return null;
+    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly' && cached.plan !== 'lifetime') return null;
     if (new Date(cached.endsAt).getTime() <= Date.now()) {
       return { kind: 'expired', startedAt: cached.startedAt, endsAt: cached.endsAt };
     }
@@ -249,7 +249,7 @@ export default function App() {
     }
   }, []);
 
-  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
+  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly' | 'lifetime'; status: string; current_period_start: string; current_period_end: string } | null) => {
     if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
       const verifiedAccess: AccessState = { kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end };
       setAccess(verifiedAccess);
@@ -259,7 +259,7 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
+    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || access.plan === 'lifetime' || !access.endsAt) return;
     const remaining = new Date(access.endsAt).getTime() - Date.now();
     const timer = window.setTimeout(() => {
       setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
@@ -365,7 +365,7 @@ export default function App() {
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
-              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
+              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'lifetime' ? 'Paid · Lifetime' : access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
               <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
             </div>
             <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
