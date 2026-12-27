@@ -134,6 +134,7 @@ export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdi
 }
 
 export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (historyId: string) => void }) {
+  const [reopenId, setReopenId] = useState<string | null>(null);
   const weeklySettled = data.history.filter((h) => {
     if (h.kind === 'cancelled-deleted' || !h.settledDate) return false;
     const age = Date.now() - new Date(h.settledDate).getTime();
@@ -196,12 +197,22 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
                       {h.kind === 'cancelled-deleted' ? 'डिलीट' : formatRupee(h.settledAmount)}
                     </p>
                     {h.kind !== 'cancelled-deleted' && (
-                      <button onClick={() => onReopen(h.id)} className="text-xs text-blue-700 font-semibold underline underline-offset-2 mt-1 flex items-center gap-1 ml-auto">
+                      <button onClick={() => setReopenId(h.id)} className="text-xs text-blue-700 font-semibold underline underline-offset-2 mt-1 flex items-center gap-1 ml-auto">
                         <Undo2 size={11} /> दोबारा खोलें
                       </button>
                     )}
                   </div>
                 </div>
+                {reopenId === h.id && (
+                  <div className="mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm">
+                    <p className="font-semibold">क्या यह उधार फिर से चालू करना है?</p>
+                    <p className="text-xs mt-1">यह हिस्ट्री से हटकर चालू उधार में जाएगा।</p>
+                    <div className="flex gap-2 mt-2">
+                      <button onClick={() => setReopenId(null)} className="flex-1 rounded-lg border px-3 py-2">वापस</button>
+                      <button onClick={() => { onReopen(h.id); setReopenId(null); }} className="flex-1 rounded-lg bg-blue-700 text-white px-3 py-2">हाँ, खोलें</button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
