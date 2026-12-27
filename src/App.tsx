@@ -260,13 +260,16 @@ export default function App() {
 
   useEffect(() => {
     if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || access.plan === 'lifetime' || !access.endsAt) return;
-    const remaining = new Date(access.endsAt).getTime() - Date.now();
-    const timer = window.setTimeout(() => {
+    const end = new Date(access.endsAt).getTime();
+    const checkExpiry = () => {
+      if (Date.now() < end) return;
       setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
       setModal(null);
       setShowPricing(true);
-    }, Math.max(0, remaining));
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(checkExpiry, Math.max(0, Math.min(end - Date.now(), 2147483647)));
+    const interval = window.setInterval(checkExpiry, 60000);
+    return () => { window.clearTimeout(timer); window.clearInterval(interval); };
   }, [userId, access.kind, access.endsAt]);
 
   const commit = useCallback((next: AppData, message: string): boolean => {
