@@ -185,7 +185,14 @@ export const translations: Record<string, string> = {
   "दिन लेट": "days late",
   "दिन में": "days",
   "चुकाया": "paid",
-  "इस ग्राहक का कुल चालू उधार:": "Total active credit for this customer:"
+  "इस ग्राहक का कुल चालू उधार:": "Total active credit for this customer:",
+  "नाम या फोन का कुछ हिस्सा लिखो — पुराना ग्राहक तुरंत मिलेगा": "Type part of a name or phone number to find an existing customer",
+  "ग्राहक का पुराना इतिहास और भरोसेमंदपन एक नज़र में": "See customer history at a glance",
+  "4+ दिन पुराना उधार लाल अलर्ट में सबसे ऊपर": "Credit 4+ days old appears in red alerts",
+  "एक टैप में WhatsApp रिमाइंडर भेजो": "Open WhatsApp reminders in one tap",
+  "कैंसिल करने से पहले पुष्टि": "Confirm before cancelling",
+  "बिना नेट के भी काम करता है — डेटा सेव रहता है": "Works offline with saved data",
+  "मोबाइल में ऐप की तरह इंस्टॉल करो (PWA)": "Install on your phone (PWA)"
 };
 let language: 'hi' | 'en' = 'hi';
 export function setLanguage(value: 'hi' | 'en' | undefined) { language = value ?? 'hi'; }
