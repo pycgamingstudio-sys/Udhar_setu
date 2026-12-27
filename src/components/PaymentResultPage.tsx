@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, XCircle, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
