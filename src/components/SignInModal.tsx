@@ -19,7 +19,7 @@ export default function SignInModal({ open, onGoogle }: Props) {
     try {
       await onGoogle();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Google साइन-इन नहीं हो पाया। कृपया दोबारा कोशिश करें।');
+      setError(reason instanceof Error ? reason.message : tr('Google साइन-इन नहीं हो पाया। कृपया दोबारा कोशिश करें।'));
     } finally {
       setLoading(false);
     }
