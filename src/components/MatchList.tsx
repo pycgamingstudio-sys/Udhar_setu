@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useState } from 'react';
 import { User, UserCheck, AlertTriangle, History, Phone } from 'lucide-react';
 import type { AppData, Customer } from '@/types';
