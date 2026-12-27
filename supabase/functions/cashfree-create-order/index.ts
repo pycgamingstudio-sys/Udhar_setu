@@ -68,7 +68,17 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Invalid JSON body." }, 400, origin);
     }
     const plan = body.plan;
-    if (plan !== "monthly" && plan !== "yearly") return json({ error: "Choose a valid plan." }, 400, origin);
+    if (plan !== "monthly" && plan !== "yearly" && plan !== "lifetime") return json({ error: "Choose a valid plan." }, 400, origin);
+
+    if (plan === "lifetime") {
+      const { data: slot, error: slotError } = await admin.from("founder_offer_slots")
+        .select("slot").eq("user_id", authData.user.id).maybeSingle();
+      const { data: trial, error: trialError } = await admin.from("user_trials")
+        .select("ends_at").eq("user_id", authData.user.id).maybeSingle();
+      if (slotError || trialError) return json({ error: "Could not verify offer eligibility." }, 503, origin);
+      if (!slot || !trial || new Date(trial.ends_at).getTime() > Date.now())
+        return json({ error: "Lifetime offer is not available for this account yet." }, 403, origin);
+    }
 
     const { data: profileRow, error: profileError } = await admin
       .from("user_app_data")

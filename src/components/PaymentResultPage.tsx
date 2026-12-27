@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 type Result = 'checking' | 'paid' | 'failed' | 'pending' | 'error';
 
 interface Subscription {
-  plan: 'monthly' | 'yearly';
+  plan: 'monthly' | 'yearly' | 'lifetime';
   status: string;
   current_period_start: string;
   current_period_end: string;

@@ -6,6 +6,7 @@ import { loadData, saveData, reopenEntry, normalizeAppData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
+import ReadOnlyLedger from '@/components/ReadOnlyLedger';
 import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
 import SignInModal from '@/components/SignInModal';
@@ -25,7 +26,7 @@ type AccessState = {
   kind: 'trial' | 'paid' | 'expired' | 'checking' | 'unavailable';
   startedAt?: string;
   endsAt?: string;
-  plan?: 'monthly' | 'yearly';
+  plan?: 'monthly' | 'yearly' | 'lifetime';
 };
 
 const accessCacheKey = (userId: string) => `udhar-setu-access-v1:${userId}`;
@@ -38,7 +39,7 @@ function readCachedAccess(userId: string): AccessState | null {
     if (!cached || !['trial', 'paid', 'expired'].includes(cached.kind)) return null;
     if (cached.kind === 'expired') return cached;
     if (!cached.endsAt || !Number.isFinite(Date.parse(cached.endsAt))) return null;
-    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly') return null;
+    if (cached.kind === 'paid' && cached.plan !== 'monthly' && cached.plan !== 'yearly' && cached.plan !== 'lifetime') return null;
     if (new Date(cached.endsAt).getTime() <= Date.now()) {
       return { kind: 'expired', startedAt: cached.startedAt, endsAt: cached.endsAt };
     }
@@ -196,7 +197,7 @@ export default function App() {
   }, [todayKey]);
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || (userId && access.kind !== 'trial' && access.kind !== 'paid')) return;
     if (!saveData(data, userId)) {
       showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
     }
@@ -214,7 +215,7 @@ export default function App() {
       window.clearTimeout(timer);
       window.removeEventListener('online', syncCloud);
     };
-  }, [data, userId, authReady, cloudReady]);
+  }, [data, userId, authReady, cloudReady, access.kind]);
 
 
   useEffect(() => {
@@ -248,7 +249,7 @@ export default function App() {
     }
   }, []);
 
-  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly'; status: string; current_period_start: string; current_period_end: string } | null) => {
+  const syncSubscription = useCallback((subscription: { plan: 'monthly' | 'yearly' | 'lifetime'; status: string; current_period_start: string; current_period_end: string } | null) => {
     if (subscription?.status === 'active' && new Date(subscription.current_period_end).getTime() > Date.now()) {
       const verifiedAccess: AccessState = { kind: 'paid', plan: subscription.plan, startedAt: subscription.current_period_start, endsAt: subscription.current_period_end };
       setAccess(verifiedAccess);
@@ -258,16 +259,21 @@ export default function App() {
   }, [userId]);
 
   useEffect(() => {
-    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || !access.endsAt) return;
-    const remaining = new Date(access.endsAt).getTime() - Date.now();
-    const timer = window.setTimeout(() => {
+    if (!userId || (access.kind !== 'trial' && access.kind !== 'paid') || access.plan === 'lifetime' || !access.endsAt) return;
+    const end = new Date(access.endsAt).getTime();
+    const checkExpiry = () => {
+      if (Date.now() < end) return;
       setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
+      setModal(null);
       setShowPricing(true);
-    }, Math.max(0, remaining));
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(checkExpiry, Math.max(0, Math.min(end - Date.now(), 2147483647)));
+    const interval = window.setInterval(checkExpiry, 60000);
+    return () => { window.clearTimeout(timer); window.clearInterval(interval); };
   }, [userId, access.kind, access.endsAt]);
 
   const commit = useCallback((next: AppData, message: string): boolean => {
+    if (userId && access.kind !== 'trial' && access.kind !== 'paid') return false;
     if (!saveData(next, userId)) {
       showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
       return false;
@@ -275,7 +281,7 @@ export default function App() {
     setData({ ...next });
     showToast(message);
     return true;
-  }, [showToast, userId]);
+  }, [showToast, userId, access.kind]);
 
   const handleWhatsApp = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
@@ -362,7 +368,7 @@ export default function App() {
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
-              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
+              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'lifetime' ? 'Paid · Lifetime' : access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
               <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
             </div>
             <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
@@ -371,11 +377,13 @@ export default function App() {
       )}
 
       <main className={userId ? "max-w-lg mx-auto px-4 pt-4 pb-24" : "w-full"}>
-        {!userId ? <LandingPage onGetStarted={() => setShowSignIn(true)} onViewPlans={() => setShowPricing(true)} /> : access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
+        {!userId ? <LandingPage onGetStarted={() => setShowSignIn(true)} onViewPlans={() => setShowPricing(true)} /> : access.kind === 'expired' ? (
+          <ReadOnlyLedger data={data} />
+        ) : access.kind === 'checking' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
             <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
             <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
-            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : access.kind === 'expired' && <button onClick={() => setShowPricing(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">प्लान चुनें</button>}
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : null}
           </div>
         ) : !data.shopName.trim() || data.shopName === 'मेरी दुकान' || cleanPhone(data.shopPhone).length !== 10 ? (
           <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">
@@ -426,7 +434,7 @@ export default function App() {
         )}
       </main>
 
-      {userId && <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {userId && access.kind !== 'expired' && <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="max-w-lg mx-auto grid grid-cols-4">
           {navItems.map((n) => {
             const active = view === n.id;
@@ -495,10 +503,10 @@ export default function App() {
         onRequireSignIn={() => setShowSignIn(true)}
       />
 
-      {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} onCancelled={() => setView('history')} />}
-      {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
-      {modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
-      {modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} onCancelled={() => setView('history')} />}
+      {access.kind !== 'expired' && modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
     </div>
   );
 }

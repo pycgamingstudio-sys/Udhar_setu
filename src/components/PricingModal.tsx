@@ -15,7 +15,7 @@ interface Props {
 }
 
 interface Subscription {
-  plan: 'monthly' | 'yearly';
+  plan: 'monthly' | 'yearly' | 'lifetime';
   status: string;
   current_period_start: string;
   current_period_end: string;
@@ -79,11 +79,32 @@ function loadCashfreeSdk() {
 
 export default function PricingModal({ open, onClose, onRequireSignIn, data, userId, onSubscriptionChange, initialPlan }: Props) {
   const [yearly, setYearly] = useState(false);
+  const [founder, setFounder] = useState(false);
+  const [offerReady, setOfferReady] = useState(false);
   const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [subscription, setSubscription] = useState<Subscription | null>(null);
 
+  useEffect(() => {
+    let cancelled = false;
+    setFounder(false);
+    setOfferReady(false);
+    if (!open || !userId) return;
+    void Promise.all([
+      supabase.from('founder_offer_slots').select('slot').eq('user_id', userId).maybeSingle(),
+      supabase.from('user_trials').select('ends_at').eq('user_id', userId).maybeSingle(),
+    ]).then(([slot, trial]) => {
+      if (cancelled) return;
+      if (slot.error || trial.error) {
+        setMessage('ऑफर की स्थिति नहीं मिली। प्राइसिंग बंद करके दोबारा खोलें।');
+      } else {
+        setFounder(Boolean(slot.data && trial.data && new Date(trial.data.ends_at).getTime() <= Date.now()));
+        setOfferReady(true);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [open, userId]);
   useEffect(() => { setPhone(data.shopPhone ?? ''); }, [data.shopPhone, open]);
   useEffect(() => { if (open) setYearly(initialPlan === 'yearly'); }, [initialPlan, open]);
 
@@ -123,7 +144,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     setMessage('');
     try {
       const { data: order, error } = await supabase.functions.invoke('cashfree-create-order', {
-        body: { plan: yearly ? 'yearly' : 'monthly' },
+        body: { plan: founder ? 'lifetime' : yearly ? 'yearly' : 'monthly' },
       });
       if (error || !order?.payment_session_id) {
         let detail = order?.error;
@@ -171,7 +192,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
           <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-3 text-sm">
             <p className="font-bold text-green-800">{active ? 'आपका प्लान सक्रिय है' : 'आपका पिछला प्लान समाप्त हो गया है'}</p>
             <p className="text-green-700 mt-1">
-              {subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString('hi-IN')} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')}
+              {subscription.plan === 'lifetime' ? 'Lifetime' : subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString('hi-IN')} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')}
             </p>
             <button onClick={() => void refreshSubscription()} className="mt-2 underline text-green-800 font-semibold">स्टेटस रीफ्रेश करें</button>
           </div>
@@ -181,16 +202,17 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
           <span className="absolute -top-3 left-5 bg-blue-700 text-white text-[11px] font-bold px-3 py-1 rounded-full">दुकानदार प्लान</span>
           <h3 className="font-bold text-slate-900 text-lg">Udhar Setu</h3>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-blue-700">{yearly ? '₹3,000' : '₹300'}</span>
-            <span className="text-slate-600 font-medium">{yearly ? '/ 365 दिन' : '/ 30 दिन'}</span>
+            <span className="text-3xl font-extrabold text-blue-700">{founder || yearly ? '₹3,000' : '₹300'}</span>
+            <span className="text-slate-600 font-medium">{founder ? '/ Lifetime' : yearly ? '/ 365 दिन' : '/ 30 दिन'}</span>
           </div>
-          {yearly && <p className="text-xs text-green-700 font-semibold mt-1">365 दिन की सदस्यता</p>}
-          <button
+          {founder && <p className="text-xs text-green-700 font-semibold mt-1">पहले 50 दुकानदारों का Lifetime Offer</p>}
+          {!founder && yearly && <p className="text-xs text-green-700 font-semibold mt-1">365 दिन की सदस्यता</p>}
+          {!founder && <button
             onClick={() => setYearly(!yearly)}
             className="mt-3 text-sm text-blue-700 underline underline-offset-2 font-medium"
           >
             {yearly ? '30 दिन वाला प्लान देखें (₹300)' : '365 दिन वाला प्लान देखें (₹3,000)'}
-          </button>
+          </button>}
 
           <ul className="mt-4 space-y-2.5">
             {benefits.map((b) => (
@@ -224,13 +246,13 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
         <div className="mt-4 grid grid-cols-1 gap-2">
           <button
             onClick={() => void handlePayment()}
-            disabled={loading}
+            disabled={loading || Boolean(userId && !offerReady)}
             className="w-full rounded-2xl py-3.5 font-bold bg-blue-700 text-white hover:bg-blue-800 active:scale-[0.98] transition disabled:opacity-60"
           >
             {loading ? 'Cashfree Checkout खुल रहा है…' : userId ? 'Cashfree से भुगतान करें' : 'साइन इन करके भुगतान करें'}
           </button>
         </div>
-        <p className="text-[11px] text-slate-500 text-center mt-3">भुगतान एक बार होगा। 30 दिन या 365 दिन की अवधि के बाद मैन्युअल रिचार्ज करना होगा।</p>
+        <p className="text-[11px] text-slate-500 text-center mt-3">{founder ? 'एक बार ₹3,000 का भुगतान — Lifetime access।' : 'भुगतान एक बार होगा। 30 दिन या 365 दिन की अवधि के बाद मैन्युअल रिचार्ज करना होगा।'}</p>
 
         {data.entries.length > 0 && (
           <p className="text-xs text-slate-400 text-center mt-4 flex items-center justify-center gap-1">
