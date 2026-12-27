@@ -83,7 +83,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4">
       <h2 className="font-bold text-slate-900 mb-3 flex items-center gap-2">
-        <Plus size={18} className="text-blue-700" /> नया उधार जोड़ें
+        <Plus size={18} className="text-blue-700" /> {tr('नया उधार जोड़ें')}
       </h2>
 
       {selected && <div className="mb-3"><HistoryBanner data={data} customerId={selected.id} /></div>}
@@ -92,7 +92,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
         <div className="mb-3 bg-orange-50 border border-orange-300 rounded-2xl p-3 text-sm flex items-start gap-2">
           <AlertTriangle size={18} className="text-orange-600 shrink-0 mt-0.5" />
           <span className="text-orange-800">
-            <b>इस ग्राहक का पहले से उधार चल रहा है: {formatRupee(existingActive.total)}</b> ({existingActive.count} एंट्री)। यह नई एंट्री अलग से जोड़ी जाएगी — उधार की उम्र अलग ट्रैक होगी।
+            <b>{tr('इस ग्राहक का पहले से उधार चल रहा है:')} {formatRupee(existingActive.total)}</b> ({existingActive.count} {tr('एंट्री')}) {tr('यह नई एंट्री अलग से जोड़ी जाएगी — उधार की उम्र अलग ट्रैक होगी।')}
           </span>
         </div>
       )}
@@ -173,7 +173,7 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
             disabled={busy}
             className="flex-1 bg-blue-700 text-white font-bold text-lg rounded-2xl py-3.5 hover:bg-blue-800 active:scale-[0.98] transition disabled:opacity-60"
           >
-            उधार जोड़ें
+            {tr('उधार जोड़ें')}
           </button>
           <button
             onClick={() => setBackdated(!backdated)}
