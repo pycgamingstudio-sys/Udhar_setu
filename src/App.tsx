@@ -6,6 +6,7 @@ import { loadData, saveData, reopenEntry, normalizeAppData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { loadCloudData, saveCloudData } from '@/lib/cloud';
 import QuickEntry from '@/components/QuickEntry';
+import ReadOnlyLedger from '@/components/ReadOnlyLedger';
 import { ActiveView, HistoryView } from '@/components/Views';
 import SettingsView from '@/components/SettingsView';
 import SignInModal from '@/components/SignInModal';
@@ -196,7 +197,7 @@ export default function App() {
   }, [todayKey]);
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || (userId && access.kind !== 'trial' && access.kind !== 'paid')) return;
     if (!saveData(data, userId)) {
       showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
     }
@@ -214,7 +215,7 @@ export default function App() {
       window.clearTimeout(timer);
       window.removeEventListener('online', syncCloud);
     };
-  }, [data, userId, authReady, cloudReady]);
+  }, [data, userId, authReady, cloudReady, access.kind]);
 
 
   useEffect(() => {
@@ -262,12 +263,14 @@ export default function App() {
     const remaining = new Date(access.endsAt).getTime() - Date.now();
     const timer = window.setTimeout(() => {
       setAccess((current) => ({ kind: 'expired', startedAt: current.startedAt, endsAt: current.endsAt }));
+      setModal(null);
       setShowPricing(true);
     }, Math.max(0, remaining));
     return () => window.clearTimeout(timer);
   }, [userId, access.kind, access.endsAt]);
 
   const commit = useCallback((next: AppData, message: string): boolean => {
+    if (userId && access.kind !== 'trial' && access.kind !== 'paid') return false;
     if (!saveData(next, userId)) {
       showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
       return false;
@@ -275,7 +278,7 @@ export default function App() {
     setData({ ...next });
     showToast(message);
     return true;
-  }, [showToast, userId]);
+  }, [showToast, userId, access.kind]);
 
   const handleWhatsApp = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
@@ -371,7 +374,9 @@ export default function App() {
       )}
 
       <main className={userId ? "max-w-lg mx-auto px-4 pt-4 pb-24" : "w-full"}>
-        {!userId ? <LandingPage onGetStarted={() => setShowSignIn(true)} onViewPlans={() => setShowPricing(true)} /> : access.kind === 'checking' || access.kind === 'expired' || access.kind === 'unavailable' ? (
+        {!userId ? <LandingPage onGetStarted={() => setShowSignIn(true)} onViewPlans={() => setShowPricing(true)} /> : access.kind === 'expired' ? (
+          <ReadOnlyLedger data={data} />
+        ) : access.kind === 'checking' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
             <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
             <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
@@ -426,7 +431,7 @@ export default function App() {
         )}
       </main>
 
-      {userId && <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {userId && access.kind !== 'expired' && <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
         <div className="max-w-lg mx-auto grid grid-cols-4">
           {navItems.map((n) => {
             const active = view === n.id;
@@ -495,10 +500,10 @@ export default function App() {
         onRequireSignIn={() => setShowSignIn(true)}
       />
 
-      {modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} onCancelled={() => setView('history')} />}
-      {modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
-      {modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
-      {modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'cancel' && <CancelModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} onCancelled={() => setView('history')} />}
+      {access.kind !== 'expired' && modal?.kind === 'edit' && <EditModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'partial' && <PartialModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
+      {access.kind !== 'expired' && modal?.kind === 'merge' && <MergeModal entry={modal.entry} data={data} onClose={() => setModal(null)} onCommit={commit} />}
     </div>
   );
 }
