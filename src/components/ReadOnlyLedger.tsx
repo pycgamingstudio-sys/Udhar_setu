@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import type { AppData } from '@/types';
 import { formatRupee } from '@/lib/format';
 
@@ -30,7 +31,7 @@ export default function ReadOnlyLedger({ data }: { data: AppData }) {
         {data.history.length === 0 && <p className="text-sm text-slate-500">अभी कोई इतिहास नहीं।</p>}
         {data.history.map(h => (
           <div key={h.id} className="border-t border-slate-100 mt-3 pt-3">
-            <p className="font-semibold">{h.customerName || 'ग्राहक'} · {h.kind === 'cancelled-deleted' ? 'कैंसिल' : formatRupee(h.settledAmount)}</p>
+            <p className="font-semibold">{h.customerName || tr("ग्राहक")} · {h.kind === 'cancelled-deleted' ? 'कैंसिल' : formatRupee(h.settledAmount)}</p>
             <p className="text-sm text-slate-600">{h.phone || ''} · उधार: {formatRupee(h.amount)} · {h.takenDate}</p>
             {h.note && <p className="text-sm text-slate-600">{h.note}</p>}
             {h.payments?.map(p => <p key={p.id} className="text-sm text-slate-600">जमा: {formatRupee(p.amount)} · {new Date(p.paidAt).toLocaleDateString('hi-IN')}</p>)}
