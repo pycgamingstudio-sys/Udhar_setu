@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useState } from 'react';
 
 
@@ -32,7 +33,7 @@ export default function SignInModal({ open, onGoogle }: Props) {
             <div className="w-10 h-10 rounded-2xl bg-blue-700 flex items-center justify-center text-white text-xl font-bold">₹</div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">Udhar Setu</h2>
-              <p className="text-xs text-slate-500">दुकानदारों का उधार हिसाब</p>
+              <p className="text-xs text-slate-500">{tr(tr("दुकानदारों का उधार हिसाब"))}</p>
             </div>
           </div>
         </div>
@@ -44,11 +45,11 @@ export default function SignInModal({ open, onGoogle }: Props) {
             className="w-full flex items-center justify-center gap-3 border border-slate-300 rounded-2xl py-3.5 font-semibold text-slate-800 hover:bg-slate-50 active:scale-[0.98] transition disabled:opacity-50"
           >
             <GoogleIcon />
-            {loading ? 'साइन इन हो रहा है…' : 'Continue with Google'}
+            {loading ? tr("साइन इन हो रहा है…") : 'Continue with Google'}
           </button>
 
           {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <p className="text-center text-sm text-slate-600">साइन इन के बाद 3 दिन का Free Trial शुरू होगा।</p>
+          <p className="text-center text-sm text-slate-600">{tr(tr("साइन इन के बाद 3 दिन का Free Trial शुरू होगा।"))}</p>
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
