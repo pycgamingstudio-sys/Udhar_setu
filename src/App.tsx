@@ -321,10 +321,10 @@ export default function App() {
   };
 
   const navItems: Array<{ id: View; label: string; icon: typeof Wallet }> = [
-    { id: 'active', label: 'चलता उधार', icon: Wallet },
-    { id: 'history', label: 'कैंसिलेशन', icon: ClipboardList },
-    { id: 'pricing', label: 'प्राइसिंग', icon: Tag },
-    { id: 'settings', label: 'सेटिंग्स', icon: Settings },
+    { id: 'active', label: data.language === 'en' ? 'Active credit' : 'चलता उधार', icon: Wallet },
+    { id: 'history', label: data.language === 'en' ? 'History' : 'कैंसिलेशन', icon: ClipboardList },
+    { id: 'pricing', label: data.language === 'en' ? 'Pricing' : 'प्राइसिंग', icon: Tag },
+    { id: 'settings', label: data.language === 'en' ? 'Settings' : 'सेटिंग्स', icon: Settings },
   ];
 
   const redCount = useMemo(() => data.entries.filter((e) => {
