@@ -384,9 +384,9 @@ export default function App() {
           <ReadOnlyLedger data={data} />
         ) : access.kind === 'checking' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
-            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
-            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">{tr(tr("Google से साइन इन"))}</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : null}
+            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? tr("आपका प्लान जाँचा जा रहा है…") : access.kind === 'unavailable' ? tr("प्लान की स्थिति नहीं मिल सकी") : tr("आपका Free Trial समाप्त हो गया")}</h2>
+            <p className="mt-2 text-sm text-slate-600">{!userId ? tr("साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।") : access.kind === 'checking' ? tr("कृपया कुछ क्षण प्रतीक्षा करें।") : access.kind === 'unavailable' ? tr("इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।") : tr("Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।")}</p>
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">{tr(tr("Google से साइन इन"))}</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">{tr("फिर से जाँचें")}</button> : null}
           </div>
         ) : !data.shopName.trim() || data.shopName === tr("मेरी दुकान") || cleanPhone(data.shopPhone).length !== 10 ? (
           <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">
@@ -531,21 +531,21 @@ function PricingInline({ onStart }: { onStart: (plan: 'monthly' | 'yearly') => v
       <div className="text-center">
         <Tag size={36} className="mx-auto text-blue-700 mb-2" />
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
-        <p className="text-sm text-slate-500 mt-1">अपनी जरूरत के अनुसार अवधि चुनें।</p>
+        <p className="text-sm text-slate-500 mt-1">{tr("अपनी जरूरत के अनुसार अवधि चुनें।")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-2xl border-2 border-blue-200 p-4 text-center">
           <p className="text-sm font-bold text-slate-700">30 दिन</p>
           <p className="text-2xl font-extrabold text-blue-700 mt-2">₹300</p>
-          <button onClick={() => onStart('monthly')} className="mt-4 w-full py-3 rounded-xl bg-blue-700 text-white text-sm font-bold">मासिक चुनें</button>
+          <button onClick={() => onStart('monthly')} className="mt-4 w-full py-3 rounded-xl bg-blue-700 text-white text-sm font-bold">{tr("मासिक चुनें")}</button>
         </div>
         <div className="bg-white rounded-2xl border-2 border-emerald-200 p-4 text-center">
           <p className="text-sm font-bold text-slate-700">365 दिन</p>
           <p className="text-2xl font-extrabold text-emerald-700 mt-2">₹3,000</p>
-          <button onClick={() => onStart('yearly')} className="mt-4 w-full py-3 rounded-xl bg-emerald-700 text-white text-sm font-bold">सालाना चुनें</button>
+          <button onClick={() => onStart('yearly')} className="mt-4 w-full py-3 rounded-xl bg-emerald-700 text-white text-sm font-bold">{tr("सालाना चुनें")}</button>
         </div>
       </div>
-      <p className="text-xs text-center text-slate-500">Cashfree से सुरक्षित भुगतान · अवधि पूरी होने पर मैन्युअल नवीनीकरण</p>
+      <p className="text-xs text-center text-slate-500">{tr("Cashfree से सुरक्षित भुगतान · अवधि पूरी होने पर मैन्युअल नवीनीकरण")}</p>
     </div>
   );
 }
@@ -567,7 +567,7 @@ function AccountView({ session, data, onOpenSignIn, onSignOut }: { session: { mo
       ) : (
         <>
           <p className="font-bold text-lg">{tr(tr("साइन इन करें"))}</p>
-          <p className="text-sm text-slate-500">अपना हिसाब सुरक्षित रखने के लिए साइन इन करें।</p>
+          <p className="text-sm text-slate-500">{tr("अपना हिसाब सुरक्षित रखने के लिए साइन इन करें।")}</p>
           <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">{tr(tr("साइन इन / अकाउंट"))}</button>
         </>
       )}
