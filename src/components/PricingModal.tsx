@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X, PartyPopper, ShieldCheck } from 'lucide-react';
 import type { AppData } from '@/types';
@@ -181,8 +182,8 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true">
       <div className="bg-white w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 sm:p-6 shadow-2xl my-2">
         <div className="flex items-start justify-between mb-1">
-          <h2 className="text-xl font-bold text-slate-900">प्राइसिंग</h2>
-          <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label="बंद करें">
+          <h2 className="text-xl font-bold text-slate-900">{tr(tr("प्राइसिंग"))}</h2>
+          <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label={tr(tr("बंद करें"))}>
             <X size={20} />
           </button>
         </div>
