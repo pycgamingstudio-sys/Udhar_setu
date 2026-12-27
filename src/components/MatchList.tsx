@@ -61,12 +61,12 @@ function MatchRow({ c, data, onPick, ambiguous }: { c: Customer; data: AppData; 
             {hasActive ? (
               <span className="text-orange-600 font-semibold">चालू उधार: {formatRupee(active.total)} ({active.count})</span>
             ) : (
-              <span className="text-green-700">कोई चालू उधार नहीं</span>
+              <span className="text-green-700">{tr("कोई चालू उधार नहीं")}</span>
             )}
             {last && <span>· पिछला {formatRupee(last.amount)}</span>}
           </p>
         </div>
-        <span className="text-xs font-semibold text-blue-700 shrink-0">ये वही हैं →</span>
+        <span className="text-xs font-semibold text-blue-700 shrink-0">{tr("ये वही हैं →")}</span>
       </button>
     );
   }
@@ -77,13 +77,13 @@ function MatchRow({ c, data, onPick, ambiguous }: { c: Customer; data: AppData; 
         <UserCheck size={16} className="text-blue-700" /> {c.name} — यही हैं?
       </p>
       <div className="text-xs text-slate-600 space-y-0.5 mb-2">
-        {c.phone ? <p className="flex items-center gap-1"><Phone size={11} /> {c.phone.slice(0, 5)}••••{c.phone.slice(-3)}</p> : <p>फोन नंबर सेव नहीं</p>}
+        {c.phone ? <p className="flex items-center gap-1"><Phone size={11} /> {c.phone.slice(0, 5)}••••{c.phone.slice(-3)}</p> : <p>{tr("फोन नंबर सेव नहीं")}</p>}
         <p>
           पुराने उधार: {c.history.length} · चालू: {active.count} ({formatRupee(active.total)})
         </p>
         {c.history.slice(0, 3).map((h) => (
           <p key={h.id} className="flex items-center gap-1 text-slate-500">
-            <History size={11} /> {formatRupee(h.amount)} — {h.daysTaken != null ? (h.daysTaken <= 4 ? 'समय पर चुकाया' : `${h.daysTaken} दिन लेट`) : '—'}
+            <History size={11} /> {formatRupee(h.amount)} — {h.daysTaken != null ? (h.daysTaken <= 4 ? tr("समय पर चुकाया") : `${h.daysTaken} दिन लेट`) : '—'}
           </p>
         ))}
       </div>
