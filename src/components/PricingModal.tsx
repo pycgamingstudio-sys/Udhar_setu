@@ -1,4 +1,4 @@
-import { tr } from '@/lib/language';
+import { tr, locale } from '@/lib/language';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X, PartyPopper, ShieldCheck } from 'lucide-react';
 import type { AppData } from '@/types';
@@ -173,7 +173,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     'ग्राहक का पुराना इतिहास और भरोसेमंदपन एक नज़र में',
     '4+ दिन पुराना उधार लाल अलर्ट में सबसे ऊपर',
     'एक टैप में WhatsApp रिमाइंडर भेजो',
-    'कैंसिल के लिए सुरक्षित "YES" टाइपिंग',
+    'कैंसिल करने से पहले पुष्टि',
     'बिना नेट के भी काम करता है — डेटा सेव रहता है',
     'मोबाइल में ऐप की तरह इंस्टॉल करो (PWA)',
   ];
@@ -193,7 +193,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
           <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-3 text-sm">
             <p className="font-bold text-green-800">{active ? tr("आपका प्लान सक्रिय है") : tr("आपका पिछला प्लान समाप्त हो गया है")}</p>
             <p className="text-green-700 mt-1">
-              {subscription.plan === 'lifetime' ? 'Lifetime' : subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString('hi-IN')} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')}
+              {subscription.plan === 'lifetime' ? 'Lifetime' : subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString(locale())} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString(locale())}
             </p>
             <button onClick={() => void refreshSubscription()} className="mt-2 underline text-green-800 font-semibold">{tr("स्टेटस रीफ्रेश करें")}</button>
           </div>
@@ -219,7 +219,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
             {benefits.map((b) => (
               <li key={b} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
                 <Check size={18} className="text-green-600 shrink-0 mt-0.5" />
-                <span>{b}</span>
+                <span>{tr(b)}</span>
               </li>
             ))}
           </ul>
