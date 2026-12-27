@@ -60,11 +60,11 @@ export default function QuickEntry({ data, todayKey, onCommit }: Props) {
     try {
       result = addEntry(data, { name: name.trim(), amount: amt, phone, note, date: backdated ? date : undefined });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : tr("एंट्री सेव नहीं हो सकी।"));
+      setError(cause instanceof Error ? tr(cause.message) : tr("एंट्री सेव नहीं हो सकी।"));
       setBusy(false);
       return;
     }
-    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} की पुरानी (backdated) एंट्री जोड़ी गई` : `${formatRupee(amt)} की उधार एंट्री जोड़ी गई`;
+    const label = backdated && date !== todayLocal() ? `${formatRupee(amt)} · ${tr('पुरानी एंट्री जोड़ी गई')}` : `${formatRupee(amt)} · ${tr('उधार एंट्री जोड़ी गई')}`;
     if (onCommit(result.data, label) === false) {
       setError(tr("एंट्री सेव नहीं हुई। जगह खाली करके दोबारा कोशिश करें।"));
       setBusy(false);
