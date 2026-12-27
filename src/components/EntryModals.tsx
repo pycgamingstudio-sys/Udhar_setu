@@ -19,7 +19,7 @@ export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: Bas
       <div className="bg-red-50 border border-red-200 rounded-2xl p-3 text-sm text-red-800 mb-4 flex items-start gap-2">
         <AlertTriangle size={18} className="shrink-0 mt-0.5" />
         <span>
-          <b>{entry.customerName}</b> · {formatRupee(entry.amount)} बाकी
+          <b>{entry.customerName}</b> · {formatRupee(entry.amount)} {tr('बाकी')}
           <br />
           {deleteMode
             ? tr("यह एंट्री पूरी तरह हट जाएगी और हिस्ट्री में नहीं जाएगी। पहले जमा हुए पैसे का रिकॉर्ड भी हट जाएगा।")
@@ -42,7 +42,7 @@ export function CancelModal({ entry, data, onClose, onCommit, onCancelled }: Bas
       </div>
       {!deleteMode && (
         <button onClick={() => setDeleteMode(true)} className="w-full mt-3 text-sm text-slate-500 underline underline-offset-2">
-          गलती से बनी एंट्री हटाएँ
+          {tr('गलती से बनी एंट्री हटाएँ')}
         </button>
       )}
     </ModalShell>
@@ -82,7 +82,7 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
         <div>
           <label className="text-xs font-semibold text-slate-500 block mb-1">{tr(tr("तारीख (Backdated भी चुन सकते हैं)"))}</label>
           <input type="date" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} className="w-full border border-slate-300 rounded-2xl px-4 py-3 text-base focus:ring-2 focus:ring-blue-600 outline-none" />
-          <p className="text-xs text-slate-500 mt-1">{daysOld(date)} दिन पुराना होगा</p>
+          <p className="text-xs text-slate-500 mt-1">{daysOld(date)} {tr('दिन पुराना होगा')}</p>
         </div>
       </div>
       <button onClick={save} className="w-full mt-4 py-3.5 rounded-2xl bg-blue-700 text-white font-bold active:scale-[0.98] transition">{tr(tr("सेव करें"))}</button>
@@ -99,7 +99,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
   return (
     <ModalShell title={tr(tr("पैसा जमा हुआ"))} onClose={onClose}>
       <p className="text-sm text-slate-600 mb-3">
-        <b>{entry.customerName}</b> का कुल {formatRupee(entry.amount)} बाकी है। कितना जमा हुआ?
+        <b>{entry.customerName}</b> का कुल {formatRupee(entry.amount)} {tr('बाकी')} है। कितना जमा हुआ?
       </p>
       <LabeledInput label=tr("जमा रकम (₹)") value={amount} onChange={setAmount} inputMode="decimal" autoFocus />
       {amt > 0 && (
@@ -112,13 +112,13 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
           onClick={() => { setAmount(String(entry.amount)); }}
           className="flex-1 py-2.5 rounded-xl border border-slate-300 font-semibold text-slate-600 text-sm"
         >
-          पूरा जमा ({formatRupee(entry.amount)})
+          {tr('पूरा जमा')} ({formatRupee(entry.amount)})
         </button>
         <button
           onClick={() => { setAmount(String(Math.round(entry.amount / 2))); }}
           className="flex-1 py-2.5 rounded-xl border border-slate-300 font-semibold text-slate-600 text-sm"
         >
-          आधा ({formatRupee(entry.amount / 2)})
+          {tr('आधा')} ({formatRupee(entry.amount / 2)})
         </button>
       </div>
       <button
@@ -126,7 +126,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
         disabled={!valid}
         className="w-full mt-4 py-3.5 rounded-2xl bg-emerald-600 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
       >
-        जमा दर्ज करें
+        {tr('जमा दर्ज करें')}
       </button>
     </ModalShell>
   );
@@ -144,7 +144,7 @@ export function MergeModal({ entry, data, onClose, onCommit }: BaseProps) {
   return (
     <ModalShell title={tr(tr("एंट्री जोड़ें (Merge)"))} onClose={onClose}>
       <p className="text-sm text-slate-600 mb-3">
-        <b>{entry.customerName}</b> की अलग-अलग एंट्री एक में जोड़ दें — हिसाब साफ रहेगा। सबसे पुरानी तारीख की उम्र गिनी जाएगी।
+        <b>{entry.customerName}</b> {tr('की अलग-अलग एंट्री एक में जोड़ दें — हिसाब साफ रहेगा। सबसे पुरानी तारीख की उम्र गिनी जाएगी।')}
       </p>
       <div className="space-y-2">
         {all.map((e) => (
@@ -155,13 +155,13 @@ export function MergeModal({ entry, data, onClose, onCommit }: BaseProps) {
           </label>
         ))}
       </div>
-      <p className="text-sm font-bold text-slate-800 mt-3">कुल: {formatRupee(total)}</p>
+      <p className="text-sm font-bold text-slate-800 mt-3">{tr('कुल')}: {formatRupee(total)}</p>
       <button
         onClick={() => { if (onCommit(mergeEntries(data, selectedIds), `${selectedIds.length} एंट्री जोड़कर ${formatRupee(total)} बनी`) === false) return; onClose(); }}
         disabled={selectedIds.length < 2}
         className="w-full mt-4 py-3.5 rounded-2xl bg-blue-700 text-white font-bold disabled:opacity-40 active:scale-[0.98] transition"
       >
-        जोड़ें
+        {tr('जोड़ें')}
       </button>
     </ModalShell>
   );
