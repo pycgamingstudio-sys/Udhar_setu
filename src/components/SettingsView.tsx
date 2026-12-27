@@ -69,6 +69,18 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
   return (
     <div className="space-y-4">
       <div className="bg-white border border-slate-200 rounded-3xl p-4">
+        <h3 className="font-bold text-slate-900 mb-3">भाषा / Language</h3>
+        <div className="flex gap-2">
+          {(['hi', 'en'] as const).map((language) => (
+            <button key={language} type="button" aria-pressed={(data.language ?? 'hi') === language}
+              onClick={() => onCommit({ ...data, language }, language === 'en' ? 'Language saved' : 'भाषा सेव हो गई')}
+              className={`flex-1 rounded-xl border px-4 py-3 font-semibold ${(data.language ?? 'hi') === language ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-300'}`}>
+              {language === 'hi' ? 'हिंदी' : 'English'}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="bg-white border border-slate-200 rounded-3xl p-4">
         <h3 className="font-bold text-slate-900 flex items-center gap-2 mb-3"><Store size={18} className="text-blue-700" /> दुकान का नाम</h3>
         <input
           value={shopName}
