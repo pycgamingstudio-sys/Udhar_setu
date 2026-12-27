@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { MessageCircle, Phone, CheckCheck, X, Pencil, Check, Undo2 } from 'lucide-react';
 import type { Entry, AppData } from '@/types';
 import { formatRupee, ageLabel, daysOld, isRed, maskPhone, whatsappLink, buildReminderMessage } from '@/lib/format';
@@ -63,29 +64,29 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
           className={`px-3 py-2.5 rounded-xl font-bold text-sm active:scale-95 transition ${
             entry.phone ? 'bg-blue-700 text-white hover:bg-blue-800' : 'bg-slate-100 text-slate-400 cursor-not-allowed'
           }`}
-          aria-label="कॉल करें"
+          aria-label={tr(tr("कॉल करें"))}
         >
           <Phone size={16} />
         </button>
         <button
           onClick={() => onPartial(entry)}
           className="px-3 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm active:scale-95 transition"
-          aria-label="पैसा जमा हुआ"
-          title="पैसा जमा हुआ (अंशिक भी)"
+          aria-label={tr(tr("पैसा जमा हुआ"))}
+          title={tr(tr("पैसा जमा हुआ (अंशिक भी)"))}
         >
           <Check size={16} />
         </button>
         <button
           onClick={() => onEdit(entry)}
           className="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 active:scale-95 transition"
-          aria-label="बदलाव करें"
+          aria-label={tr(tr("बदलाव करें"))}
         >
           <Pencil size={16} />
         </button>
         <button
           onClick={() => onCancel(entry)}
           className="px-3 py-2.5 rounded-xl bg-slate-100 text-red-600 active:scale-95 transition"
-          aria-label="कैंसिल करें"
+          aria-label={tr(tr("कैंसिल करें"))}
         >
           <X size={16} />
         </button>
@@ -97,8 +98,8 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
               ? 'bg-amber-100 text-amber-800'
               : 'bg-slate-100 text-slate-400 cursor-not-allowed'
           }`}
-          aria-label="एंट्री जोड़ें"
-          title="इसी ग्राहक की सभी एंट्री जोड़ें"
+          aria-label={tr(tr("एंट्री जोड़ें"))}
+          title={tr(tr("इसी ग्राहक की सभी एंट्री जोड़ें"))}
         >
           <Undo2 size={16} className="rotate-90" />
         </button>
