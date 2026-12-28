@@ -1,4 +1,6 @@
 export const translations: Record<string, string> = {
+  "का उधार": "credit",
+  "आंशिक भुगतान": "partial payments",
 
   "पुराना इतिहास": "Past history",
   "जमा": "Paid",
