@@ -75,9 +75,9 @@ export function EditModal({ entry, data, onClose, onCommit }: BaseProps) {
   return (
     <ModalShell title={tr(tr("एंट्री बदलें"))} onClose={onClose}>
       <div className="space-y-3">
-        <LabeledInput label=tr("रकम (₹)") value={amount} onChange={setAmount} inputMode="decimal" />
-        <LabeledInput label=tr("मोबाइल नंबर") value={phone} onChange={setPhone} inputMode="tel" placeholder={tr(tr("नया नंबर"))} />
-        <LabeledInput label=tr("नोट") value={note} onChange={setNote} />
+        <LabeledInput label={tr("रकम (₹)")} value={amount} onChange={setAmount} inputMode="decimal" />
+        <LabeledInput label={tr("मोबाइल नंबर")} value={phone} onChange={setPhone} inputMode="tel" placeholder={tr(tr("नया नंबर"))} />
+        <LabeledInput label={tr("नोट")} value={note} onChange={setNote} />
         {error && <p role="alert" className="text-sm text-red-600 font-semibold">{error}</p>}
         <div>
           <label className="text-xs font-semibold text-slate-500 block mb-1">{tr(tr("तारीख (Backdated भी चुन सकते हैं)"))}</label>
@@ -101,7 +101,7 @@ export function PartialModal({ entry, data, onClose, onCommit }: BaseProps) {
       <p className="text-sm text-slate-600 mb-3">
         <b>{entry.customerName}</b> का कुल {formatRupee(entry.amount)} {tr('बाकी')} है। कितना जमा हुआ?
       </p>
-      <LabeledInput label=tr("जमा रकम (₹)") value={amount} onChange={setAmount} inputMode="decimal" autoFocus />
+      <LabeledInput label={tr("जमा रकम (₹)")} value={amount} onChange={setAmount} inputMode="decimal" autoFocus />
       {amt > 0 && (
         <p className={`text-sm mt-2 font-semibold ${remaining <= 0 ? 'text-green-700' : 'text-slate-600'}`}>
           {remaining <= 0 ? tr("पूरा हिसाब चुक! ✅") : `बाकी रहेगा: ${formatRupee(remaining)}`}
