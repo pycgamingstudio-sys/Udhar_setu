@@ -53,7 +53,7 @@ export default function SignInModal({ open, onGoogle }: Props) {
         </div>
 
         <p className="text-[11px] text-slate-400 text-center mt-4 leading-relaxed">
-          आपका उधार डेटा आपके Google अकाउंट से सुरक्षित रूप से जुड़ा रहेगा।
+          {tr("आपका उधार डेटा आपके Google अकाउंट से सुरक्षित रूप से जुड़ा रहेगा।")}
         </p>
       </div>
     </div>
