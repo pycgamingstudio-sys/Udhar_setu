@@ -1,4 +1,5 @@
 export const translations: Record<string, string> = {
+
   "पुराना इतिहास": "Past history",
   "जमा": "Paid",
   "कैंसिल": "Cancelled",
