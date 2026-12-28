@@ -98,10 +98,10 @@ export default function SettingsView({ data, onCommit, shopName, onShopName }: P
         <p className="text-xs text-slate-500 mb-3">{tr("डेटा इस फोन में ऑफलाइन उपयोग के लिए सेव रहता है। Google से साइन इन होने पर यह Supabase क्लाउड में भी सिंक होता है (इंटरनेट और सफल सिंक आवश्यक)। JSON बैकअप अलग से डाउनलोड करके सुरक्षित रखें।")}</p>
         <div className="flex gap-2">
           <button onClick={exportBackup} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-blue-700 text-white font-bold text-sm active:scale-[0.98] transition">
-            <Download size={16} /> बैकअप लें
+            <Download size={16} /> {tr("बैकअप लें")}
           </button>
           <button onClick={() => fileRef.current?.click()} className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl border border-slate-300 text-slate-700 font-bold text-sm active:scale-[0.98] transition">
-            <Upload size={16} /> रिस्टोर करें
+            <Upload size={16} /> {tr("रिस्टोर करें")}
           </button>
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importBackup(f); e.target.value = ''; }} />
         </div>
