@@ -1,4 +1,6 @@
 export const translations: Record<string, string> = {
+  "पुरानी एंट्री जोड़ी गई": "Backdated entry added",
+  "उधार एंट्री जोड़ी गई": "Credit entry added",
   "सब": "All",
   "लाल अलर्ट (4+ दिन)": "Red alert (4+ days)",
   "हाल के": "Recent",
