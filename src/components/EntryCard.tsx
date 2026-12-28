@@ -35,12 +35,12 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
         {Boolean(entry.payments?.length) && (
           <span className="text-[10px] text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5 font-semibold">
-            पहले जमा {formatRupee(entry.payments!.reduce((sum, payment) => sum + payment.amount, 0))}
+            {tr("पहले जमा")} {formatRupee(entry.payments!.reduce((sum, payment) => sum + payment.amount, 0))}
           </span>
         )}
         {entry.reminderSentOn && (
           <span className="text-[10px] text-green-700 bg-green-100 rounded-full px-2 py-0.5 flex items-center gap-1 font-semibold">
-            <CheckCheck size={11} /> रिमाइंडर खोला
+            <CheckCheck size={11} /> {tr("रिमाइंडर खोला")}
           </span>
         )}
         {daysOld(entry.date) >= 1 && daysOld(entry.date) <= 4 && (
@@ -107,7 +107,7 @@ export default function EntryCard({ entry, data, onWhatsApp, onCall, onCancel, o
 
       {!entry.phone && (
         <p className="text-[11px] text-orange-700 mt-2 font-medium">
-          फोन नंबर नहीं है — WhatsApp/Call के लिए नंबर जोड़ें (पेंसिल आइकन से)।
+          {tr("फोन नंबर नहीं है — WhatsApp/Call के लिए नंबर जोड़ें (पेंसिल आइकन से)।")}
         </p>
       )}
     </div>
