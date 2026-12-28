@@ -128,7 +128,7 @@ export default function App() {
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
           setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
           setProfilePhone(local.shopPhone ?? '');
-          showToast('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।');
+          showToast(tr('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।'));
         }
       }
  
@@ -155,10 +155,10 @@ export default function App() {
         const cachedAccess = readCachedAccess(user.id);
         if (cachedAccess && cachedAccess.kind !== 'expired') {
           setAccess(cachedAccess);
-          showToast('इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।');
+          showToast(tr('इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।'));
         } else {
           setAccess({ kind: 'unavailable' });
-          showToast('प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।');
+          showToast(tr('प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।'));
         }
       }
       if (active && generation === authGeneration) setAuthReady(true);
@@ -202,13 +202,13 @@ export default function App() {
   useEffect(() => {
     if (!authReady || (userId && access.kind !== 'trial' && access.kind !== 'paid')) return;
     if (!saveData(data, userId)) {
-      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      showToast(tr('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।'));
     }
     if (!userId || !cloudReady) return;
 
     const syncCloud = () => {
       void saveCloudData(userId, data).catch(() => {
-        showToast('क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।');
+        showToast(tr('क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।'));
       });
     };
     const timer = window.setTimeout(syncCloud, 450);
@@ -234,7 +234,7 @@ export default function App() {
           if (remoteRaw) {
             const remote = normalizeAppData(remoteRaw);
             if (!remote) {
-              showToast('क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।');
+              showToast(tr('क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।'));
               return;
             }
             setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
@@ -278,7 +278,7 @@ export default function App() {
   const commit = useCallback((next: AppData, message: string): boolean => {
     if (userId && access.kind !== 'trial' && access.kind !== 'paid') return false;
     if (!saveData(next, userId)) {
-      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      showToast(tr('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।'));
       return false;
     }
     setData({ ...next });
@@ -289,11 +289,11 @@ export default function App() {
   const handleWhatsApp = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
     if (!phone) {
-      showToast('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)');
+      showToast(tr('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)'));
       return;
     }
     if (!openWhatsApp({ ...entry, phone }, data.shopName)) {
-      showToast('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।');
+      showToast(tr('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।'));
       return;
     }
     const today = todayLocal();
@@ -301,12 +301,12 @@ export default function App() {
       ...current,
       entries: current.entries.map((item) => item.id === entry.id ? { ...item, reminderSentOn: today } : item),
     }));
-    showToast('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।');
+    showToast(tr('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।'));
   };
 
   const handleCall = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
-    if (!phone) { showToast('फोन नंबर सही नहीं है'); return; }
+    if (!phone) { showToast(tr('फोन नंबर सही नहीं है')); return; }
     window.location.href = `tel:+91${phone}`;
   };
 
@@ -316,7 +316,7 @@ export default function App() {
     const next = reopenEntry(data, historyId);
     setPendingReopen(null);
     if (next === data) {
-      showToast('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।');
+      showToast(tr('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।'));
       return;
     }
     commit(next, 'एंट्री दोबारा चालू उधार में खोली गई');
@@ -443,7 +443,7 @@ export default function App() {
           />
         )}
         {view === 'pricing' && <PricingInline onStart={(plan) => { setPricingPlan(plan); setShowPricing(true); }} />}
-        {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
+        {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast(tr('साइन आउट नहीं हुआ')); }); }} />}
           </>
         )}
       </main>
