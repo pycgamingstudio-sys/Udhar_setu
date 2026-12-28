@@ -1,3 +1,4 @@
+import { tr } from '@/lib/language';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Clock3, XCircle, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -86,22 +87,22 @@ export default function PaymentResultPage({ orderId, userId, onOpenPlans, onRequ
           <Icon size={32} className={result === 'checking' ? 'animate-pulse' : ''} />
         </div>
         <h1 className="text-xl font-extrabold text-slate-900">
-          {result === 'paid' ? 'भुगतान सफल' : result === 'failed' ? 'भुगतान असफल' : result === 'pending' ? 'भुगतान की पुष्टि लंबित' : result === 'checking' ? 'भुगतान सत्यापित हो रहा है' : 'पुष्टि उपलब्ध नहीं'}
+          {tr(result === 'paid' ? 'भुगतान सफल' : result === 'failed' ? 'भुगतान असफल' : result === 'pending' ? 'भुगतान की पुष्टि लंबित' : result === 'checking' ? 'भुगतान सत्यापित हो रहा है' : 'पुष्टि उपलब्ध नहीं')}
         </h1>
-        <p role="status" className="mt-3 text-sm text-slate-600">{message}</p>
+        <p role="status" className="mt-3 text-sm text-slate-600">{tr(message)}</p>
         <p className="mt-4 text-xs text-slate-400 break-all">Order ID: {orderId}</p>
         <div className="mt-6 grid gap-2">
           {(result === 'pending' || result === 'error') && (
-            <button onClick={() => void verify()} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60">स्टेटस दोबारा जाँचें</button>
+            <button onClick={() => void verify()} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-60">{tr("स्टेटस दोबारा जाँचें")}</button>
           )}
           {result === 'error' && !userId && (
-            <button onClick={onRequireSignIn} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">Google से साइन इन करें</button>
+            <button onClick={onRequireSignIn} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">{tr("Google से साइन इन करें")}</button>
           )}
           {(result === 'failed' || (result === 'error' && Boolean(userId))) && (
-            <button onClick={onOpenPlans} className="w-full rounded-xl border border-slate-300 px-4 py-3 font-bold text-slate-700">प्लान पर वापस जाएँ</button>
+            <button onClick={onOpenPlans} className="w-full rounded-xl border border-slate-300 px-4 py-3 font-bold text-slate-700">{tr("प्लान पर वापस जाएँ")}</button>
           )}
           {result === 'paid' && (
-            <button onClick={onOpenPlans} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">ऐप पर जाएँ</button>
+            <button onClick={onOpenPlans} className="w-full rounded-xl bg-blue-700 px-4 py-3 font-bold text-white">{tr("ऐप पर जाएँ")}</button>
           )}
         </div>
       </section>

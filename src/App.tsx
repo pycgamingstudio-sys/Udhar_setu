@@ -1,3 +1,4 @@
+import { tr, setLanguage } from '@/lib/language';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Wallet, ClipboardList, Settings, UserCircle, Tag, Undo2, X, Store, Phone } from 'lucide-react';
 import type { AppData, Entry, View } from '@/types';
@@ -60,6 +61,7 @@ function writeCachedAccess(userId: string, access: AccessState): void {
 
 export default function App() {
   const [data, setData] = useState<AppData>(() => loadData());
+  setLanguage(data.language);
   const [userId, setUserId] = useState<string | null>(null);
   const [access, setAccess] = useState<AccessState>({ kind: 'checking' });
   const [authReady, setAuthReady] = useState(false);
@@ -74,6 +76,7 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [modal, setModal] = useState<{ kind: 'cancel' | 'edit' | 'partial' | 'merge'; entry: Entry } | null>(null);
   const [pendingReopen, setPendingReopen] = useState<string | null>(null);
+  const [profileLanguage, setProfileLanguage] = useState<'hi' | 'en'>('hi');
   const [profileName, setProfileName] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [profileError, setProfileError] = useState('');
@@ -81,7 +84,7 @@ export default function App() {
 
   const showToast = useCallback((message: string, undo?: () => void) => {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    setToast({ message, undo });
+    setToast({ message: tr(message), undo });
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
       toastTimerRef.current = null;
@@ -125,7 +128,7 @@ export default function App() {
           setData({ ...local, shopPhone: local.shopPhone ?? '' });
           setProfileName(local.shopName === 'मेरी दुकान' ? '' : local.shopName);
           setProfilePhone(local.shopPhone ?? '');
-          showToast('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।');
+          showToast(tr('क्लाउड डेटा लोड नहीं हुआ। अभी क्लाउड सेव रोक दी गई है; इंटरनेट जांचें।'));
         }
       }
  
@@ -152,10 +155,10 @@ export default function App() {
         const cachedAccess = readCachedAccess(user.id);
         if (cachedAccess && cachedAccess.kind !== 'expired') {
           setAccess(cachedAccess);
-          showToast('इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।');
+          showToast(tr('इंटरनेट उपलब्ध नहीं है। पिछली सत्यापित प्लान अवधि तक आपका ऑफलाइन डेटा खुल सकता है।'));
         } else {
           setAccess({ kind: 'unavailable' });
-          showToast('प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।');
+          showToast(tr('प्लान की स्थिति ऑनलाइन सत्यापित नहीं हो सकी। इंटरनेट आने पर दोबारा जाँचें; अभी दोबारा भुगतान न करें।'));
         }
       }
       if (active && generation === authGeneration) setAuthReady(true);
@@ -199,13 +202,13 @@ export default function App() {
   useEffect(() => {
     if (!authReady || (userId && access.kind !== 'trial' && access.kind !== 'paid')) return;
     if (!saveData(data, userId)) {
-      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      showToast(tr('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।'));
     }
     if (!userId || !cloudReady) return;
 
     const syncCloud = () => {
       void saveCloudData(userId, data).catch(() => {
-        showToast('क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।');
+        showToast(tr('क्लाउड सेव नहीं हुआ। डेटा इस डिवाइस पर सुरक्षित है; इंटरनेट जांचें।'));
       });
     };
     const timer = window.setTimeout(syncCloud, 450);
@@ -231,7 +234,7 @@ export default function App() {
           if (remoteRaw) {
             const remote = normalizeAppData(remoteRaw);
             if (!remote) {
-              showToast('क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।');
+              showToast(tr('क्लाउड में अमान्य डेटा मिला; मौजूदा डेटा सुरक्षित रखा गया।'));
               return;
             }
             setData((current) => JSON.stringify(current) === JSON.stringify(remote) ? current : remote);
@@ -275,7 +278,7 @@ export default function App() {
   const commit = useCallback((next: AppData, message: string): boolean => {
     if (userId && access.kind !== 'trial' && access.kind !== 'paid') return false;
     if (!saveData(next, userId)) {
-      showToast('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।');
+      showToast(tr('इस डिवाइस की स्टोरेज भर गई है। जगह खाली करके दोबारा सेव करें।'));
       return false;
     }
     setData({ ...next });
@@ -286,11 +289,11 @@ export default function App() {
   const handleWhatsApp = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
     if (!phone) {
-      showToast('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)');
+      showToast(tr('फोन नंबर सही नहीं है — पहले नंबर जोड़ें (पेंसिल आइकन)'));
       return;
     }
     if (!openWhatsApp({ ...entry, phone }, data.shopName)) {
-      showToast('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।');
+      showToast(tr('WhatsApp नहीं खुला। ब्राउज़र की पॉप-अप अनुमति जाँचें।'));
       return;
     }
     const today = todayLocal();
@@ -298,12 +301,12 @@ export default function App() {
       ...current,
       entries: current.entries.map((item) => item.id === entry.id ? { ...item, reminderSentOn: today } : item),
     }));
-    showToast('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।');
+    showToast(tr('WhatsApp खुल गया — संदेश भेजने के बाद ही उसे भेजा हुआ मानें।'));
   };
 
   const handleCall = (entry: Entry) => {
     const phone = cleanPhone(entry.phone);
-    if (!phone) { showToast('फोन नंबर सही नहीं है'); return; }
+    if (!phone) { showToast(tr('फोन नंबर सही नहीं है')); return; }
     window.location.href = `tel:+91${phone}`;
   };
 
@@ -313,17 +316,17 @@ export default function App() {
     const next = reopenEntry(data, historyId);
     setPendingReopen(null);
     if (next === data) {
-      showToast('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।');
+      showToast(tr('यह हिस्ट्री एंट्री अब उपलब्ध नहीं है।'));
       return;
     }
     commit(next, 'एंट्री दोबारा चालू उधार में खोली गई');
   };
 
   const navItems: Array<{ id: View; label: string; icon: typeof Wallet }> = [
-    { id: 'active', label: 'चलता उधार', icon: Wallet },
-    { id: 'history', label: 'कैंसिलेशन', icon: ClipboardList },
-    { id: 'pricing', label: 'प्राइसिंग', icon: Tag },
-    { id: 'settings', label: 'सेटिंग्स', icon: Settings },
+    { id: 'active', label: data.language === 'en' ? 'Active credit' : 'चलता उधार', icon: Wallet },
+    { id: 'history', label: data.language === 'en' ? 'History' : 'कैंसिलेशन', icon: ClipboardList },
+    { id: 'pricing', label: data.language === 'en' ? 'Pricing' : tr("प्राइसिंग"), icon: Tag },
+    { id: 'settings', label: data.language === 'en' ? 'Settings' : 'सेटिंग्स', icon: Settings },
   ];
 
   const redCount = useMemo(() => data.entries.filter((e) => {
@@ -350,16 +353,16 @@ export default function App() {
               className="relative px-3 py-2 rounded-xl text-sm font-semibold hover:bg-white/10 flex items-center gap-1.5"
             >
               <Tag size={18} />
-              <span className="hidden xs:inline">प्राइसिंग</span>
+              <span className="hidden xs:inline">{tr("प्राइसिंग")}</span>
             </button>
-            <button onClick={() => userId ? setView('account') : setShowSignIn(true)} className="p-2.5 rounded-xl hover:bg-white/10" aria-label="प्रोफाइल">
+            <button onClick={() => userId ? setView('account') : setShowSignIn(true)} className="p-2.5 rounded-xl hover:bg-white/10" aria-label={tr("प्रोफाइल")}>
               <UserCircle size={22} />
             </button>
           </div>
         </div>
         {redCount > 0 && (
           <button onClick={() => setView('active')} className="w-full bg-red-600 text-white text-xs font-bold py-1.5 text-center">
-            🔴 {redCount} उधार 4+ दिन पुराने — रिमाइंडर भेजें
+            🔴 {redCount} {tr('उधार 4+ दिन पुराने — रिमाइंडर भेजें')}
           </button>
         )}
       </header>}
@@ -368,10 +371,10 @@ export default function App() {
         <div className="max-w-lg mx-auto px-4 pt-2">
           <div className={"rounded-xl border px-3 py-2 text-xs flex items-center justify-between gap-2 " + (access.kind === 'paid' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : access.kind === 'trial' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-red-200 bg-red-50 text-red-800')}>
             <div className="min-w-0">
-              <p className="font-bold">प्लान: {access.kind === 'paid' ? (access.plan === 'lifetime' ? 'Paid · Lifetime' : access.plan === 'yearly' ? 'Paid · सालाना' : 'Paid · 30 दिन') : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
-              <p className="opacity-80">शुरू: {access.startedAt ? new Date(access.startedAt).toLocaleDateString('hi-IN') : '—'} · समाप्त: {access.endsAt ? new Date(access.endsAt).toLocaleDateString('hi-IN') : '—'}</p>
+              <p className="font-bold">{tr('प्लान')}: {access.kind === 'paid' ? (access.plan === 'lifetime' ? 'Paid · Lifetime' : access.plan === 'yearly' ? tr('Paid · सालाना') : tr('Paid · 30 दिन')) : access.kind === 'trial' ? 'Free · Trial' : 'Expired'}</p>
+              <p className="opacity-80">{tr('शुरू')}: {access.startedAt ? new Date(access.startedAt).toLocaleDateString(data.language === 'en' ? 'en-IN' : 'hi-IN') : '—'} · {tr('समाप्त')}: {access.endsAt ? new Date(access.endsAt).toLocaleDateString(data.language === 'en' ? 'en-IN' : 'hi-IN') : '—'}</p>
             </div>
-            <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? 'प्लान' : 'रिचार्ज'}</button>
+            <button onClick={() => setShowPricing(true)} className="shrink-0 rounded-lg bg-white/80 px-2.5 py-1.5 font-bold">{access.kind === 'paid' ? tr("प्लान") : tr("रिचार्ज")}</button>
           </div>
         </div>
       )}
@@ -381,25 +384,36 @@ export default function App() {
           <ReadOnlyLedger data={data} />
         ) : access.kind === 'checking' || access.kind === 'unavailable' ? (
           <div className="rounded-2xl border border-amber-200 bg-white p-6 text-center">
-            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? 'आपका प्लान जाँचा जा रहा है…' : access.kind === 'unavailable' ? 'प्लान की स्थिति नहीं मिल सकी' : 'आपका Free Trial समाप्त हो गया'}</h2>
-            <p className="mt-2 text-sm text-slate-600">{!userId ? 'साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।' : access.kind === 'checking' ? 'कृपया कुछ क्षण प्रतीक्षा करें।' : access.kind === 'unavailable' ? 'इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।' : 'Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।'}</p>
-            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">Google से साइन इन</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">फिर से जाँचें</button> : null}
+            <h2 className="text-lg font-extrabold text-slate-900">{!userId ? 'Google से साइन इन करें' : access.kind === 'checking' ? tr("आपका प्लान जाँचा जा रहा है…") : access.kind === 'unavailable' ? tr("प्लान की स्थिति नहीं मिल सकी") : tr("आपका Free Trial समाप्त हो गया")}</h2>
+            <p className="mt-2 text-sm text-slate-600">{!userId ? tr("साइन इन करते ही आपको 3 दिन का Free Trial मिलेगा।") : access.kind === 'checking' ? tr("कृपया कुछ क्षण प्रतीक्षा करें।") : access.kind === 'unavailable' ? tr("इंटरनेट या सर्वर की समस्या के कारण प्लान जाँचा नहीं जा सका। दोबारा जाँचें; अभी भुगतान करने की जरूरत नहीं है।") : tr("Udhar Setu इस्तेमाल जारी रखने के लिए प्लान रिचार्ज करें।")}</p>
+            {!userId ? <button onClick={() => setShowSignIn(true)} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">{tr("Google से साइन इन")}</button> : access.kind === 'unavailable' ? <button onClick={() => window.location.reload()} className="mt-4 rounded-xl bg-blue-700 px-5 py-3 font-bold text-white">{tr("फिर से जाँचें")}</button> : null}
           </div>
         ) : !data.shopName.trim() || data.shopName === 'मेरी दुकान' || cleanPhone(data.shopPhone).length !== 10 ? (
           <div className="bg-white border border-blue-100 rounded-3xl p-6 space-y-4">
             <div className="text-center">
               <div className="mx-auto mb-3 w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-700"><Store size={28} /></div>
-              <h2 className="text-xl font-extrabold text-slate-900">आपकी दुकान की जानकारी</h2>
-              <p className="mt-1 text-sm text-slate-500">बस एक बार भरें। आपकी प्रोफाइल अपने आप सेव हो जाएगी।</p>
+              <h2 className="text-xl font-extrabold text-slate-900">{tr("आपकी दुकान की जानकारी")}</h2>
+              <p className="mt-1 text-sm text-slate-500">{tr("बस एक बार भरें। आपकी प्रोफाइल अपने आप सेव हो जाएगी।")}</p>
             </div>
-            <label className="block text-sm font-semibold text-slate-700">दुकान का नाम
-              <input value={profileName} onChange={(e) => setProfileName(e.target.value)} maxLength={60} placeholder="जैसे शर्मा जनरल स्टोर" className="mt-1 w-full border border-slate-300 rounded-2xl px-4 py-3 font-normal" />
+            <label className="block text-sm font-semibold text-slate-700">{tr('दुकान का नाम')}
+              <input value={profileName} onChange={(e) => setProfileName(e.target.value)} maxLength={60} placeholder={tr("जैसे शर्मा जनरल स्टोर")} className="mt-1 w-full border border-slate-300 rounded-2xl px-4 py-3 font-normal" />
             </label>
-            <label className="block text-sm font-semibold text-slate-700">मोबाइल नंबर
-              <div className="mt-1 flex items-center gap-2 border border-slate-300 rounded-2xl px-4"><Phone size={18} className="text-slate-400" /><span className="text-slate-500">+91</span><input value={profilePhone} onChange={(e) => setProfilePhone(e.target.value.replace(/\\D/g, '').slice(0, 10))} inputMode="numeric" maxLength={10} placeholder="10 अंकों का नंबर" className="w-full py-3 outline-none font-normal" /></div>
+            <label className="block text-sm font-semibold text-slate-700">{tr('मोबाइल नंबर')}
+              <div className="mt-1 flex items-center gap-2 border border-slate-300 rounded-2xl px-4"><Phone size={18} className="text-slate-400" /><span className="text-slate-500">+91</span><input value={profilePhone} onChange={(e) => setProfilePhone(e.target.value.replace(/\D/g, '').slice(0, 10))} inputMode="numeric" maxLength={10} placeholder={tr("10 अंकों का नंबर")} className="w-full py-3 outline-none font-normal" /></div>
             </label>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-700">{tr("भाषा / Language")}</legend>
+              <div className="flex gap-2">
+                {(['hi', 'en'] as const).map((lang) => (
+                  <button key={lang} type="button" aria-pressed={profileLanguage === lang} onClick={() => setProfileLanguage(lang)}
+                    className={`flex-1 rounded-xl border px-4 py-3 font-semibold ${profileLanguage === lang ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-300'}`}>
+                    {lang === 'hi' ? 'हिंदी' : 'English'}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             {profileError && <p role="alert" className="text-sm text-red-600">{profileError}</p>}
-            <button onClick={() => { const phone = cleanPhone(profilePhone); if (!profileName.trim()) { setProfileError('दुकान का नाम लिखें।'); return; } if (phone.length !== 10) { setProfileError('सही 10 अंकों का मोबाइल नंबर लिखें।'); return; } commit({ ...data, shopName: profileName.trim(), shopPhone: phone }, 'दुकान की प्रोफाइल सेव हो गई'); setProfileError(''); }} className="w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold">सेव करें और आगे बढ़ें</button>
+            <button onClick={() => { const phone = cleanPhone(profilePhone); if (!profileName.trim()) { setProfileError(tr("दुकान का नाम लिखें।")); return; } if (phone.length !== 10) { setProfileError(tr("सही 10 अंकों का मोबाइल नंबर लिखें।")); return; } commit({ ...data, shopName: profileName.trim(), shopPhone: phone, language: profileLanguage }, profileLanguage === 'en' ? 'Shop profile saved' : 'दुकान की प्रोफाइल सेव हो गई'); setProfileError(''); }} className="w-full py-3.5 rounded-2xl bg-blue-700 text-white font-bold">{tr("सेव करें और आगे बढ़ें")}</button>
           </div>
         ) : (
           <>
@@ -429,7 +443,7 @@ export default function App() {
           />
         )}
         {view === 'pricing' && <PricingInline onStart={(plan) => { setPricingPlan(plan); setShowPricing(true); }} />}
-        {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast('साइन आउट नहीं हुआ'); }); }} />}
+        {view === 'account' && <AccountView session={session} data={data} onOpenSignIn={() => setShowSignIn(true)} onSignOut={() => { void supabase.auth.signOut().then(({ error }) => { if (error) showToast(tr('साइन आउट नहीं हुआ')); }); }} />}
           </>
         )}
       </main>
@@ -458,10 +472,10 @@ export default function App() {
             <span className="flex-1">{toast.message}</span>
             {toast.undo && (
               <button onClick={() => { toast.undo!(); setToast(null); }} className="flex items-center gap-1 text-blue-300 font-bold">
-                <Undo2 size={14} /> वापस लें
+                <Undo2 size={14} /> {tr('वापस लें')}
               </button>
             )}
-            <button onClick={() => setToast(null)} aria-label="बंद करें"><X size={16} /></button>
+            <button onClick={() => setToast(null)} aria-label={tr("बंद करें")}><X size={16} /></button>
           </div>
         </div>
       )}
@@ -517,21 +531,21 @@ function PricingInline({ onStart }: { onStart: (plan: 'monthly' | 'yearly') => v
       <div className="text-center">
         <Tag size={36} className="mx-auto text-blue-700 mb-2" />
         <h2 className="text-xl font-extrabold">Udhar Setu — दुकानदार प्लान</h2>
-        <p className="text-sm text-slate-500 mt-1">अपनी जरूरत के अनुसार अवधि चुनें।</p>
+        <p className="text-sm text-slate-500 mt-1">{tr("अपनी जरूरत के अनुसार अवधि चुनें।")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-white rounded-2xl border-2 border-blue-200 p-4 text-center">
           <p className="text-sm font-bold text-slate-700">30 दिन</p>
           <p className="text-2xl font-extrabold text-blue-700 mt-2">₹300</p>
-          <button onClick={() => onStart('monthly')} className="mt-4 w-full py-3 rounded-xl bg-blue-700 text-white text-sm font-bold">मासिक चुनें</button>
+          <button onClick={() => onStart('monthly')} className="mt-4 w-full py-3 rounded-xl bg-blue-700 text-white text-sm font-bold">{tr("मासिक चुनें")}</button>
         </div>
         <div className="bg-white rounded-2xl border-2 border-emerald-200 p-4 text-center">
           <p className="text-sm font-bold text-slate-700">365 दिन</p>
           <p className="text-2xl font-extrabold text-emerald-700 mt-2">₹3,000</p>
-          <button onClick={() => onStart('yearly')} className="mt-4 w-full py-3 rounded-xl bg-emerald-700 text-white text-sm font-bold">सालाना चुनें</button>
+          <button onClick={() => onStart('yearly')} className="mt-4 w-full py-3 rounded-xl bg-emerald-700 text-white text-sm font-bold">{tr("सालाना चुनें")}</button>
         </div>
       </div>
-      <p className="text-xs text-center text-slate-500">Cashfree से सुरक्षित भुगतान · अवधि पूरी होने पर मैन्युअल नवीनीकरण</p>
+      <p className="text-xs text-center text-slate-500">{tr("Cashfree से सुरक्षित भुगतान · अवधि पूरी होने पर मैन्युअल नवीनीकरण")}</p>
     </div>
   );
 }
@@ -548,13 +562,13 @@ function AccountView({ session, data, onOpenSignIn, onSignOut }: { session: { mo
             <p><span className="text-slate-500">दुकान का नाम:</span> <strong>{data.shopName || '—'}</strong></p>
             <p><span className="text-slate-500">मोबाइल नंबर:</span> <strong>{data.shopPhone ? `+91 ${data.shopPhone}` : '—'}</strong></p>
           </div>
-          <button onClick={onSignOut} className="w-full py-3 rounded-2xl border border-slate-300 font-bold text-slate-700">साइन आउट</button>
+          <button onClick={onSignOut} className="w-full py-3 rounded-2xl border border-slate-300 font-bold text-slate-700">{tr("साइन आउट")}</button>
         </>
       ) : (
         <>
-          <p className="font-bold text-lg">साइन इन करें</p>
-          <p className="text-sm text-slate-500">अपना हिसाब सुरक्षित रखने के लिए साइन इन करें।</p>
-          <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">साइन इन / अकाउंट</button>
+          <p className="font-bold text-lg">{tr("साइन इन करें")}</p>
+          <p className="text-sm text-slate-500">{tr("अपना हिसाब सुरक्षित रखने के लिए साइन इन करें।")}</p>
+          <button onClick={onOpenSignIn} className="w-full py-3 rounded-2xl bg-blue-700 text-white font-bold">{tr("साइन इन / अकाउंट")}</button>
         </>
       )}
     </div>

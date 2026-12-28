@@ -173,6 +173,7 @@ export function normalizeAppData(value: unknown, strict = true): AppData | null 
     }
   }
   return {
+    language: value.language === 'en' ? 'en' : 'hi',
     version: typeof value.version === 'number' && Number.isFinite(value.version) ? value.version : 1,
     shopName: typeof value.shopName === 'string' ? value.shopName : 'मेरी दुकान',
     shopPhone: typeof value.shopPhone === 'string' ? value.shopPhone : '',

@@ -42,6 +42,7 @@ export interface Entry {
 }
 
 export interface AppData {
+  language?: 'hi' | 'en';
   version: number;
   shopName: string;
   shopPhone: string;

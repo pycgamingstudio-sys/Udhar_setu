@@ -1,3 +1,4 @@
+import { tr, locale } from '@/lib/language';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X, PartyPopper, ShieldCheck } from 'lucide-react';
 import type { AppData } from '@/types';
@@ -172,7 +173,7 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     'ग्राहक का पुराना इतिहास और भरोसेमंदपन एक नज़र में',
     '4+ दिन पुराना उधार लाल अलर्ट में सबसे ऊपर',
     'एक टैप में WhatsApp रिमाइंडर भेजो',
-    'कैंसिल के लिए सुरक्षित "YES" टाइपिंग',
+    'कैंसिल करने से पहले पुष्टि',
     'बिना नेट के भी काम करता है — डेटा सेव रहता है',
     'मोबाइल में ऐप की तरह इंस्टॉल करो (PWA)',
   ];
@@ -181,51 +182,51 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true">
       <div className="bg-white w-full sm:max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl p-5 sm:p-6 shadow-2xl my-2">
         <div className="flex items-start justify-between mb-1">
-          <h2 className="text-xl font-bold text-slate-900">प्राइसिंग</h2>
-          <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label="बंद करें">
+          <h2 className="text-xl font-bold text-slate-900">{tr(tr("प्राइसिंग"))}</h2>
+          <button onClick={onClose} className="p-2 -mr-2 rounded-full hover:bg-slate-100 text-slate-400" aria-label={tr(tr("बंद करें"))}>
             <X size={20} />
           </button>
         </div>
-        <p className="text-sm text-slate-500 mb-5">सिर्फ वही चीज़ें जो दुकान पर काम आएं।</p>
+        <p className="text-sm text-slate-500 mb-5">{tr("सिर्फ वही चीज़ें जो दुकान पर काम आएं।")}</p>
 
         {subscription && (
           <div className="mb-4 rounded-2xl border border-green-200 bg-green-50 p-3 text-sm">
-            <p className="font-bold text-green-800">{active ? 'आपका प्लान सक्रिय है' : 'आपका पिछला प्लान समाप्त हो गया है'}</p>
+            <p className="font-bold text-green-800">{active ? tr("आपका प्लान सक्रिय है") : tr("आपका पिछला प्लान समाप्त हो गया है")}</p>
             <p className="text-green-700 mt-1">
-              {subscription.plan === 'lifetime' ? 'Lifetime' : subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString('hi-IN')} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString('hi-IN')}
+              {subscription.plan === 'lifetime' ? 'Lifetime' : subscription.plan === 'yearly' ? '365 दिन' : '30 दिन'} प्लान · शुरू {new Date(subscription.current_period_start).toLocaleDateString(locale())} · समाप्त {new Date(subscription.current_period_end).toLocaleDateString(locale())}
             </p>
-            <button onClick={() => void refreshSubscription()} className="mt-2 underline text-green-800 font-semibold">स्टेटस रीफ्रेश करें</button>
+            <button onClick={() => void refreshSubscription()} className="mt-2 underline text-green-800 font-semibold">{tr("स्टेटस रीफ्रेश करें")}</button>
           </div>
         )}
 
         <div className="rounded-3xl border-2 border-blue-700 bg-blue-50 p-5 relative">
-          <span className="absolute -top-3 left-5 bg-blue-700 text-white text-[11px] font-bold px-3 py-1 rounded-full">दुकानदार प्लान</span>
+          <span className="absolute -top-3 left-5 bg-blue-700 text-white text-[11px] font-bold px-3 py-1 rounded-full">{tr("दुकानदार प्लान")}</span>
           <h3 className="font-bold text-slate-900 text-lg">Udhar Setu</h3>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold text-blue-700">{founder || yearly ? '₹3,000' : '₹300'}</span>
             <span className="text-slate-600 font-medium">{founder ? '/ Lifetime' : yearly ? '/ 365 दिन' : '/ 30 दिन'}</span>
           </div>
-          {founder && <p className="text-xs text-green-700 font-semibold mt-1">पहले 50 दुकानदारों का Lifetime Offer</p>}
-          {!founder && yearly && <p className="text-xs text-green-700 font-semibold mt-1">365 दिन की सदस्यता</p>}
+          {founder && <p className="text-xs text-green-700 font-semibold mt-1">{tr("पहले 50 दुकानदारों का Lifetime Offer")}</p>}
+          {!founder && yearly && <p className="text-xs text-green-700 font-semibold mt-1">{tr("365 दिन की सदस्यता")}</p>}
           {!founder && <button
             onClick={() => setYearly(!yearly)}
             className="mt-3 text-sm text-blue-700 underline underline-offset-2 font-medium"
           >
-            {yearly ? '30 दिन वाला प्लान देखें (₹300)' : '365 दिन वाला प्लान देखें (₹3,000)'}
+            {yearly ? tr("30 दिन वाला प्लान देखें (₹300)") : tr("365 दिन वाला प्लान देखें (₹3,000)")}
           </button>}
 
           <ul className="mt-4 space-y-2.5">
             {benefits.map((b) => (
               <li key={b} className="flex items-start gap-2 text-sm text-slate-700 leading-relaxed">
                 <Check size={18} className="text-green-600 shrink-0 mt-0.5" />
-                <span>{b}</span>
+                <span>{tr(b)}</span>
               </li>
             ))}
           </ul>
         </div>
 
         <div className="mt-4 space-y-2">
-          <label htmlFor="cashfree-phone" className="block text-sm font-semibold text-slate-700">प्रोफाइल में सेव मोबाइल नंबर</label>
+          <label htmlFor="cashfree-phone" className="block text-sm font-semibold text-slate-700">{tr("प्रोफाइल में सेव मोबाइल नंबर")}</label>
           <input
             id="cashfree-phone"
             type="tel"
@@ -235,10 +236,10 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
             value={data.shopPhone || phone}
             onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
             readOnly={Boolean(data.shopPhone)}
-            placeholder="10 अंकों का मोबाइल नंबर"
+            placeholder={tr("10 अंकों का मोबाइल नंबर")}
             className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
           />
-          <p className="text-xs text-slate-500 flex items-center gap-1"><ShieldCheck size={14} /> सुरक्षित Cashfree Checkout · UPI और उपलब्ध भुगतान तरीके</p>
+          <p className="text-xs text-slate-500 flex items-center gap-1"><ShieldCheck size={14} /> {tr("सुरक्षित Cashfree Checkout · UPI और उपलब्ध भुगतान तरीके")}</p>
         </div>
 
         {message && <p role="status" className="mt-3 rounded-xl bg-amber-50 text-amber-800 p-3 text-sm">{message}</p>}
@@ -249,10 +250,10 @@ export default function PricingModal({ open, onClose, onRequireSignIn, data, use
             disabled={loading || Boolean(userId && !offerReady)}
             className="w-full rounded-2xl py-3.5 font-bold bg-blue-700 text-white hover:bg-blue-800 active:scale-[0.98] transition disabled:opacity-60"
           >
-            {loading ? 'Cashfree Checkout खुल रहा है…' : userId ? 'Cashfree से भुगतान करें' : 'साइन इन करके भुगतान करें'}
+            {loading ? tr("Cashfree Checkout खुल रहा है…") : userId ? tr("Cashfree से भुगतान करें") : tr("साइन इन करके भुगतान करें")}
           </button>
         </div>
-        <p className="text-[11px] text-slate-500 text-center mt-3">{founder ? 'एक बार ₹3,000 का भुगतान — Lifetime access।' : 'भुगतान एक बार होगा। 30 दिन या 365 दिन की अवधि के बाद मैन्युअल रिचार्ज करना होगा।'}</p>
+        <p className="text-[11px] text-slate-500 text-center mt-3">{founder ? tr("एक बार ₹3,000 का भुगतान — Lifetime access।") : tr("भुगतान एक बार होगा। 30 दिन या 365 दिन की अवधि के बाद मैन्युअल रिचार्ज करना होगा।")}</p>
 
         {data.entries.length > 0 && (
           <p className="text-xs text-slate-400 text-center mt-4 flex items-center justify-center gap-1">
