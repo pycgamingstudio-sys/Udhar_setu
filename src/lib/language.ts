@@ -1,4 +1,8 @@
 export const translations: Record<string, string> = {
+  "पुराना इतिहास": "Past history",
+  "जमा": "Paid",
+  "कैंसिल": "Cancelled",
+  "पहले जमा": "Previously paid",
   "Cashfree से भुगतान की पुष्टि की जा रही है…": "Verifying payment with Cashfree…",
   "भुगतान की पुष्टि देखने के लिए उसी Google अकाउंट से साइन इन करें।": "Sign in with the same Google account to view payment confirmation.",
   "अभी Cashfree से पुष्टि नहीं मिल सकी। कुछ देर बाद दोबारा जाँचें; भुगतान दोबारा न करें।": "Could not confirm with Cashfree yet. Check again later; do not pay again.",
