@@ -1,4 +1,4 @@
-import { tr } from '@/lib/language';
+import { tr, locale } from '@/lib/language';
 import { useState, useMemo } from 'react';
 import { Search, CircleAlert, ClipboardList, CheckCheck, SearchX, Undo2 } from 'lucide-react';
 import type { AppData, Entry, Filter } from '@/types';
@@ -126,7 +126,7 @@ export function ActiveView({ data, todayKey, onWhatsApp, onCall, onCancel, onEdi
 
       {data.entries.length > 0 && filtered.length > 0 && (
         <p className="text-xs text-slate-400 text-center pt-2 flex items-center justify-center gap-1">
-          <CircleAlert size={12} /> 4 दिन से ज़्यादा पुराना उधार अपने आप लाल में सबसे ऊपर आ जाता है
+          <CircleAlert size={12} /> {tr("4 दिन से ज़्यादा पुराना उधार अपने आप लाल में सबसे ऊपर आ जाता है")}
         </p>
       )}
       <div className="h-2" />
@@ -184,11 +184,11 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
                   <div className="min-w-0">
                     <p className="font-bold text-slate-900 truncate">{cust?.name ?? h.customerName ?? '—'}</p>
                     <p className="text-xs text-slate-500">
-                      {h.amount ? `${formatRupee(h.amount)} का उधार` : 'एंट्री'} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString('hi-IN', { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
+                      {h.amount ? `${formatRupee(h.amount)} ${tr('का उधार')}` : tr('एंट्री')} · {h.settledDate ? new Date(h.settledDate).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : ''} · {h.daysTaken != null ? `${h.daysTaken} दिन में` : ''}
                     </p>
                     {h.payments?.length ? (
                       <p className="text-xs text-emerald-700 mt-0.5">
-                        पहले जमा: {formatRupee(h.payments.reduce((sum, payment) => sum + payment.amount, 0))} · {h.payments.length} आंशिक भुगतान
+                        {tr("पहले जमा")}: {formatRupee(h.payments.reduce((sum, payment) => sum + payment.amount, 0))} · {h.payments.length} {tr("आंशिक भुगतान")}
                       </p>
                     ) : null}
                     {h.note && <p className="text-xs text-slate-400 mt-0.5">{h.note}</p>}
@@ -199,7 +199,7 @@ export function HistoryView({ data, onReopen }: { data: AppData; onReopen: (hist
                     </p>
                     {h.kind !== 'cancelled-deleted' && (
                       <button onClick={() => setReopenId(h.id)} className="text-xs text-blue-700 font-semibold underline underline-offset-2 mt-1 flex items-center gap-1 ml-auto">
-                        <Undo2 size={11} /> दोबारा खोलें
+                        <Undo2 size={11} /> {tr("दोबारा खोलें")}
                       </button>
                     )}
                   </div>
